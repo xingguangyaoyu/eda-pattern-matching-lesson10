@@ -1,0 +1,48 @@
+{
+  "id": "pm-lab",
+  "gridSize": 6,
+  "tolerance": 0.75,
+  "description": "Brand-new asymmetric 8-tile T-hook hotspot template H with 6 candidates testing Stage-1 area filtering, D4 alignment, decoy rejection, and fuzzy tolerance.",
+  "template": {
+    "id": "H",
+    "cells": [[1,2],[2,2],[3,2],[4,2],[2,3],[2,4],[3,4],[1,1]]
+  },
+  "candidates": [
+    {
+      "id": "C1",
+      "kind": "exact",
+      "cells": [[1,2],[2,2],[3,2],[4,2],[2,3],[2,4],[3,4],[1,1]]
+    },
+    {
+      "id": "C2",
+      "kind": "exact",
+      "note": "rot90 + flipH",
+      "transform": { "rot": 1, "flip": true }
+    },
+    {
+      "id": "C3",
+      "kind": "decoy",
+      "note": "same area=8, moved corner (XOR=4, IoU=0.60)",
+      "cells": [[1,2],[2,2],[3,2],[4,2],[3,3],[3,4],[4,4],[1,1]]
+    },
+    {
+      "id": "C4",
+      "kind": "reject_stage1",
+      "note": "area=6 fails Stage-1 coarse filter",
+      "cells": [[1,2],[2,2],[3,2],[2,3],[2,4],[3,4]]
+    },
+    {
+      "id": "C5",
+      "kind": "fuzzy",
+      "note": "rot180 + 1-cell pullback (|∩|=7, |∪|=9, XOR=2, IoU=0.778)",
+      "transform": { "rot": 2, "flip": false },
+      "replace": [[3,4], [3,3]]
+    },
+    {
+      "id": "C6",
+      "kind": "exact",
+      "note": "rot270 exact",
+      "transform": { "rot": 3, "flip": false }
+    }
+  ]
+}

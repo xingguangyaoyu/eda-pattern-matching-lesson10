@@ -1,0 +1,142 @@
+{
+  "ok": true,
+  "jsParity": "0-DELTA",
+  "lecture": {
+    "d4Distinct": 8,
+    "coarse": {
+      "area": 8,
+      "bboxMin": 4,
+      "bboxMax": 4
+    },
+    "Q_rot90": {
+      "rot": 3,
+      "flip": false,
+      "inter": 8,
+      "union": 8,
+      "xor": 0,
+      "iou": 1.0
+    },
+    "D_decoy": {
+      "rot": 0,
+      "flip": false,
+      "inter": 6,
+      "union": 10,
+      "xor": 4,
+      "iou": 0.6
+    },
+    "F_fuzzy": {
+      "rot": 0,
+      "flip": false,
+      "inter": 7,
+      "union": 9,
+      "xor": 2,
+      "iou": 0.778
+    }
+  },
+  "lab": {
+    "d4Distinct": 8,
+    "coarse": {
+      "area": 8,
+      "bboxMin": 4,
+      "bboxMax": 4
+    },
+    "candidates": {
+      "C1": {
+        "coarse": {
+          "area": 8,
+          "bboxMin": 4,
+          "bboxMax": 4
+        },
+        "passesStage1": true,
+        "best": {
+          "rot": 0,
+          "flip": false,
+          "inter": 8,
+          "union": 8,
+          "xor": 0,
+          "iou": 1.0
+        }
+      },
+      "C2": {
+        "coarse": {
+          "area": 8,
+          "bboxMin": 4,
+          "bboxMax": 4
+        },
+        "passesStage1": true,
+        "best": {
+          "rot": 1,
+          "flip": true,
+          "inter": 8,
+          "union": 8,
+          "xor": 0,
+          "iou": 1.0
+        }
+      },
+      "C3": {
+        "coarse": {
+          "area": 8,
+          "bboxMin": 4,
+          "bboxMax": 4
+        },
+        "passesStage1": true,
+        "best": {
+          "rot": 0,
+          "flip": false,
+          "inter": 6,
+          "union": 10,
+          "xor": 4,
+          "iou": 0.6
+        }
+      },
+      "C4": {
+        "coarse": {
+          "area": 6,
+          "bboxMin": 3,
+          "bboxMax": 3
+        },
+        "passesStage1": false,
+        "best": {
+          "rot": 1,
+          "flip": false,
+          "inter": 4,
+          "union": 10,
+          "xor": 6,
+          "iou": 0.4
+        }
+      },
+      "C5": {
+        "coarse": {
+          "area": 8,
+          "bboxMin": 4,
+          "bboxMax": 4
+        },
+        "passesStage1": true,
+        "best": {
+          "rot": 2,
+          "flip": false,
+          "inter": 7,
+          "union": 9,
+          "xor": 2,
+          "iou": 0.778
+        }
+      },
+      "C6": {
+        "coarse": {
+          "area": 8,
+          "bboxMin": 4,
+          "bboxMax": 4
+        },
+        "passesStage1": true,
+        "best": {
+          "rot": 1,
+          "flip": false,
+          "inter": 8,
+          "union": 8,
+          "xor": 0,
+          "iou": 1.0
+        }
+      }
+    }
+  }
+}

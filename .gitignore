@@ -1,0 +1,19 @@
+# Only keep runnable course files and reproducible sources.
+# Intermediate audio build caches and QA screenshots stay local.
+
+authoring/clips/
+authoring/assembled/
+authoring/reax_tmp/
+evidence/
+*.wav
+
+# System & editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.pyc

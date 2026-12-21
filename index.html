@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<title>Pattern Matching 第 10 课 · 版图热点匹配与 D4 规范签名</title>
+<link rel="stylesheet" href="css/player.css?v=1">
+</head>
+<body>
+<a class="skip" href="#main" id="skip-link">跳到正文</a>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <p class="brand"><span class="glyph">◩</span> <span id="brand-text">Pattern Matching · 第 10 课</span></p>
+    <nav class="section-nav" aria-label="本页小节" id="section-nav">
+      <a href="#watch" id="nav-watch">01 讲解</a>
+      <a href="#lab" id="nav-lab">02 实验</a>
+      <a href="#quiz-section" id="nav-quiz">03 自测</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero wrap">
+    <div class="hero-main">
+      <p class="eyebrow" id="page-eyebrow">PATTERN MATCHING FOR EDA · 第 10 课</p>
+      <h1 id="page-h1">版图热点匹配与 D4 规范签名</h1>
+      <p class="lead" id="page-subtitle"></p>
+      <p class="byline"><span id="page-footer"></span></p>
+    </div>
+    <aside class="factbox" aria-label="本课范围">
+      <dl id="fact-list"></dl>
+    </aside>
+  </section>
+
+  <section id="watch" class="band band-dark">
+    <div class="wrap">
+      <div id="lesson-player" class="player" aria-label="互动讲解">
+        <div class="player-grid">
+          <div class="player-main">
+            <div class="stage-wrap">
+              <div class="stage-frame">
+                <button id="stage-action" type="button" hidden></button>
+                <svg id="stage" viewBox="0 0 960 640" role="group" aria-label="版图热点匹配与 D4 规范签名动画"></svg>
+                <p id="caption" class="caption"></p>
+              </div>
+              <div id="question" class="question" hidden>
+                <p class="ckpt" id="ckpt-label"></p>
+                <h2 id="question-title"></h2>
+                <div id="choices"></div>
+                <p id="countdown" role="timer"></p>
+                <p id="answer" role="status"></p>
+                <div class="acts"><button id="continue" type="button">继续</button> <button id="hold" type="button">留在这里</button></div>
+              </div>
+              <div id="trial-banner" hidden>
+                <span id="trial-description"></span>
+                <button id="return" type="button">回到讲解</button>
+              </div>
+            </div>
+            <div class="controls">
+              <div class="seek-row">
+                <div class="seek-track-wrap">
+                  <input id="seek" type="range" min="0" max="0" step=".01" value="0" aria-label="讲解进度">
+                  <div class="seek-markers" id="seek-markers" aria-hidden="true"></div>
+                </div>
+                <span id="clock">0:00 / 0:00</span>
+              </div>
+              <div class="ctrl-row">
+                <button id="play" type="button" aria-label="播放讲解" disabled>准备中</button>
+                <label class="ctl"><span id="lbl-speed">速度</span> <select id="speed"><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label>
+                <label class="ctl"><span id="lbl-audio">音轨</span> <select id="audio-lang"><option value="zh">中文</option><option value="en">English</option></select></label>
+                <label class="ctl"><span id="lbl-sub">字幕</span> <select id="sub-lang"><option value="zh">中文</option><option value="en">English</option><option value="both">双语</option><option value="off">关闭</option></select></label>
+                <span class="ctrl-spacer"></span>
+                <button id="btn-focus" type="button">专注 (F)</button>
+                <button id="mute" type="button">静音</button>
+                <button id="fullscreen" type="button">全屏</button>
+              </div>
+            </div>
+            <p id="metrics" class="metrics" role="status"></p>
+          </div>
+
+          <aside class="side-panel" id="side-panel" aria-label="课程导航与字幕">
+            <div class="side-tabs" role="tablist">
+              <button type="button" class="side-tab active" data-side="chapters" id="tab-chapters">章节</button>
+              <button type="button" class="side-tab" data-side="transcript" id="tab-transcript">字幕稿</button>
+              <button type="button" class="side-tab" data-side="notes" id="tab-notes">笔记</button>
+            </div>
+            <div class="side-body">
+              <div class="side-pane active" id="pane-chapters">
+                <div class="chapters" id="chapters" aria-label="讲解路线"></div>
+              </div>
+              <div class="side-pane" id="pane-transcript">
+                <input type="search" class="tx-search" id="tx-search" placeholder="搜索字幕...">
+                <div class="tx-list" id="tx-list"></div>
+              </div>
+              <div class="side-pane" id="pane-notes">
+                <div class="notes-box" id="notes-box"></div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <section id="lab" class="panel"></section>
+    <section id="quiz-section" class="panel"></section>
+  </div>
+
+  <footer class="wrap"><p class="muted" id="page-colophon"></p></footer>
+</main>
+
+<script type="module" src="js/main.mjs?v=2"></script>
+</body>
+</html>

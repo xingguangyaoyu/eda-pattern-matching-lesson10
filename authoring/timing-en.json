@@ -1,0 +1,57 @@
+{
+  "lang": "en",
+  "duration": 211.09,
+  "scenes": [
+    {
+      "key": "why",
+      "start": 0.0,
+      "end": 31.438,
+      "speechStart": 0.32,
+      "speechEnd": 30.1075
+    },
+    {
+      "key": "clip",
+      "start": 31.438,
+      "end": 60.62,
+      "speechStart": 31.758,
+      "speechEnd": 59.308
+    },
+    {
+      "key": "d4",
+      "start": 60.62,
+      "end": 90.858,
+      "speechStart": 60.94,
+      "speechEnd": 89.515
+    },
+    {
+      "key": "hash",
+      "start": 90.858,
+      "end": 133.768,
+      "speechStart": 91.178,
+      "speechEnd": 132.428
+    },
+    {
+      "key": "fuzzy",
+      "start": 133.768,
+      "end": 169.67,
+      "speechStart": 134.088,
+      "speechEnd": 168.3505
+    },
+    {
+      "key": "scan",
+      "start": 169.67,
+      "end": 191.892,
+      "speechStart": 169.99,
+      "speechEnd": 190.565
+    },
+    {
+      "key": "handoff",
+      "start": 191.892,
+      "end": 211.09,
+      "speechStart": 192.212,
+      "speechEnd": 209.762
+    }
+  ],
+  "utterances": 22,
+  "cueCount": 24
+}

@@ -1,0 +1,455 @@
+{
+  "schema": "utterances-v1",
+  "id": "pattern-matching-lesson10",
+  "readingRules": "reading-rules-2026-12-12.1",
+  "voices": {
+    "zh": "zh-CN-XiaoyiNeural",
+    "en": "en-GB-SoniaNeural"
+  },
+  "rate": "+0%",
+  "title": {
+    "zh": "Pattern Matching 第 10 课 · 版图热点匹配与 D4 规范签名",
+    "en": "Pattern Matching Lesson 10 · Hotspot Detection & D4 Signatures"
+  },
+  "chapters": [
+    { "id": 1, "title": { "zh": "为什么不能直接比坐标", "en": "Why raw coordinates fail" } },
+    { "id": 2, "title": { "zh": "切片窗口与原点归零", "en": "Clip window & origin shift" } },
+    { "id": 3, "title": { "zh": "D4 八种对称与规范形", "en": "D4 symmetries & canonical form" } },
+    { "id": 4, "title": { "zh": "粗筛哈希与精确 XOR", "en": "Two-stage filter & exact XOR" } },
+    { "id": 5, "title": { "zh": "近似匹配与容差阈值", "en": "Fuzzy IoU & tolerance" } },
+    { "id": 6, "title": { "zh": "全芯片滑窗过滤效果", "en": "Chip-wide scan pipeline" } },
+    { "id": 7, "title": { "zh": "换一张新模板去实验", "en": "New template for the lab" } }
+  ],
+  "scenes": [
+    {
+      "key": "why",
+      "chapter": 1,
+      "title": { "zh": "为什么不能直接比坐标", "en": "Why raw coordinates fail" },
+      "view": "why",
+      "params": { "allowTrial": false },
+      "utterances": {
+        "zh": [
+          {
+            "id": "why-1",
+            "displayText": "版图里有一类容易在光刻时印坏的热点图形，比如左边这个模板 P。",
+            "speechText": "版图里有一类容易在光刻时印坏的热点图形，比如左边这个模板 P。"
+          },
+          {
+            "id": "why-2",
+            "displayText": "右边这个图形 Q，其实是把 P 顺时针转了 90 度，同样会在流片时出故障。",
+            "speechText": "右边这个图形 Q，其实是把 P 顺时针转了 90 度，同样会在流片时出故障。"
+          },
+          {
+            "id": "why-3",
+            "displayText": "如果直接按原始格子位置逐格比对，P 和 Q 有一半像素都对不上，工具会直接漏掉这个热点。",
+            "speechText": "如果直接按原始格子位置逐格比对，P 和 Q 有一半像素都对不上，工具会直接漏掉这个热点。"
+          },
+          {
+            "id": "why-4",
+            "displayText": "更糟的是，全芯片动辄几百万个窗口，直接做光刻仿真太慢，必须先学会几何规范化和快速签名。",
+            "speechText": "更糟的是，全芯片动辄几百万个窗口，直接做光刻仿真太慢，必须先学会几何规范化和快速签名。"
+          }
+        ],
+        "en": [
+          {
+            "id": "why-1",
+            "displayText": "Some metal shapes reliably fail during lithography, like the hotspot template P on the left.",
+            "speechText": "Some metal shapes reliably fail during lithography, like the hotspot template P on the left."
+          },
+          {
+            "id": "why-2",
+            "displayText": "Shape Q on the right is just P rotated 90 degrees clockwise, so it carries the exact same printing risk.",
+            "speechText": "Shape Q on the right is just P rotated 90 degrees clockwise, so it carries the exact same printing risk."
+          },
+          {
+            "id": "why-3",
+            "displayText": "Compare raw grid positions directly and half the cells disagree, so a naive matcher misses a real hotspot.",
+            "speechText": "Compare raw grid positions directly and half the cells disagree, so a naive matcher misses a real hotspot."
+          },
+          {
+            "id": "why-4",
+            "displayText": "Running full optical simulation on millions of windows is far too slow. We need fast, symmetry-aware signatures first.",
+            "speechText": "Running full optical simulation on millions of windows is far too slow. We need fast, symmetry-aware signatures first."
+          }
+        ]
+      },
+      "cues": {
+        "zh": [
+          { "action": "showP", "utterance": "why-1", "phrase": "模板 P" },
+          { "action": "showQ", "utterance": "why-2", "phrase": "顺时针转了 90 度" },
+          { "action": "overlayBad", "utterance": "why-3", "phrase": "逐格比对" },
+          { "action": "showMiss", "utterance": "why-3", "phrase": "漏掉这个热点" },
+          { "action": "showGoal", "utterance": "why-4", "phrase": "几何规范化" }
+        ],
+        "en": [
+          { "action": "showP", "utterance": "why-1", "phrase": "template P" },
+          { "action": "showQ", "utterance": "why-2", "phrase": "90 degrees clockwise" },
+          { "action": "overlayBad", "utterance": "why-3", "phrase": "raw grid positions" },
+          { "action": "showMiss", "utterance": "why-3", "phrase": "misses a real hotspot" },
+          { "action": "showGoal", "utterance": "why-4", "phrase": "symmetry-aware signatures" }
+        ]
+      }
+    },
+    {
+      "key": "clip",
+      "chapter": 2,
+      "title": { "zh": "切片窗口与原点归零", "en": "Clip window & origin shift" },
+      "view": "clip",
+      "params": { "allowTrial": false },
+      "utterances": {
+        "zh": [
+          {
+            "id": "clip-1",
+            "displayText": "第一步先解决平移：从大版图里框出一个 6 乘 6 的局部切片窗口。",
+            "speechText": "第一步先解决平移：从大版图里框出一个 6 乘 6 的局部切片窗口。"
+          },
+          {
+            "id": "clip-2",
+            "displayText": "窗口在芯片上可能落在横坐标 42、纵坐标 18 的位置，直接存绝对坐标毫无意义。",
+            "speechText": "窗口在芯片上可能落在横坐标 42、纵坐标 18 的位置，直接存绝对坐标毫无意义。"
+          },
+          {
+            "id": "clip-3",
+            "displayText": "我们减去图形最左下角的锚点坐标，把它拉回局部原点 0、0。这样无论热点出现在芯片哪个角落，局部坐标都完全相同。",
+            "speechText": "我们减去图形最左下角的锚点坐标，把它拉回局部原点 0、0。这样无论热点出现在芯片哪个角落，局部坐标都完全相同。"
+          }
+        ],
+        "en": [
+          {
+            "id": "clip-1",
+            "displayText": "First we cancel translation by cutting a local 6 by 6 clip window around each suspicious region.",
+            "speechText": "First we cancel translation by cutting a local 6 by 6 clip window around each suspicious region."
+          },
+          {
+            "id": "clip-2",
+            "displayText": "On the full die, that window might sit at x equals 42, y equals 18. Storing global coordinates is useless for matching.",
+            "speechText": "On the full die, that window might sit at x equals 42, y equals 18. Storing global coordinates is useless for matching."
+          },
+          {
+            "id": "clip-3",
+            "displayText": "Subtract the minimum x and y corner to snap the motif onto local origin 0, 0. Now every translated copy shares identical coordinates.",
+            "speechText": "Subtract the minimum x and y corner to snap the motif onto local origin 0, 0. Now every translated copy shares identical coordinates."
+          }
+        ]
+      },
+      "cues": {
+        "zh": [
+          { "action": "showBox", "utterance": "clip-1", "phrase": "6 乘 6" },
+          { "action": "showGlobal", "utterance": "clip-2", "phrase": "42、纵坐标 18" },
+          { "action": "snapOrigin", "utterance": "clip-3", "phrase": "拉回局部原点" }
+        ],
+        "en": [
+          { "action": "showBox", "utterance": "clip-1", "phrase": "6 by 6" },
+          { "action": "showGlobal", "utterance": "clip-2", "phrase": "42, y equals 18" },
+          { "action": "snapOrigin", "utterance": "clip-3", "phrase": "local origin 0, 0" }
+        ]
+      }
+    },
+    {
+      "key": "d4",
+      "chapter": 3,
+      "title": { "zh": "D4 八种对称与规范形", "en": "D4 symmetries & canonical form" },
+      "view": "d4",
+      "params": { "allowTrial": false },
+      "utterances": {
+        "zh": [
+          {
+            "id": "d4-1",
+            "displayText": "平移归零后，还要解决旋转和镜像。正交版图允许 4 个旋转角度乘以是否水平翻转，一共 8 种变换，叫 D4 群。",
+            "speechText": "平移归零后，还要解决旋转和镜像。正交版图允许 4 个旋转角度乘以是否水平翻转，一共 8 种变换，叫 D4 群。"
+          },
+          {
+            "id": "d4-2",
+            "displayText": "看这个不对称模板 P，它在 8 种变换下刚好长出 8 个不同的朝向。",
+            "speechText": "看这个不对称模板 P，它在 8 种变换下刚好长出 8 个不同的朝向。"
+          },
+          {
+            "id": "d4-3",
+            "displayText": "我们把 8 个朝向各自排序成坐标串，挑出字典序最小的那一个作为规范签名。这样不管原图怎么转、怎么翻，算出的签名永远只有唯一一个。",
+            "speechText": "我们把 8 个朝向各自排序成坐标串，挑出字典序最小的那一个作为规范签名。这样不管原图怎么转、怎么翻，算出的签名永远只有唯一一个。"
+          }
+        ],
+        "en": [
+          {
+            "id": "d4-1",
+            "displayText": "After fixing translation, handle orientation. Manhattan layouts allow 4 rotations times 2 mirror states, forming the 8-element D4 symmetry group.",
+            "speechText": "After fixing translation, handle orientation. Manhattan layouts allow 4 rotations times 2 mirror states, forming the 8-element D4 symmetry group."
+          },
+          {
+            "id": "d4-2",
+            "displayText": "Because template P is asymmetric, those 8 transforms produce 8 distinct silhouettes.",
+            "speechText": "Because template P is asymmetric, those 8 transforms produce 8 distinct silhouettes."
+          },
+          {
+            "id": "d4-3",
+            "displayText": "Sort each variant's local coordinates and pick the lexicographically smallest string as the canonical signature. Every rotated or mirrored copy collapses to one hash key.",
+            "speechText": "Sort each variant's local coordinates and pick the lexicographically smallest string as the canonical signature. Every rotated or mirrored copy collapses to one hash key."
+          }
+        ]
+      },
+      "cues": {
+        "zh": [
+          { "action": "showRing", "utterance": "d4-1", "phrase": "一共 8 种变换" },
+          { "action": "flipRow", "utterance": "d4-2", "phrase": "8 个不同的朝向" },
+          { "action": "pickCanon", "utterance": "d4-3", "phrase": "规范签名" }
+        ],
+        "en": [
+          { "action": "showRing", "utterance": "d4-1", "phrase": "8-element D4" },
+          { "action": "flipRow", "utterance": "d4-2", "phrase": "8 distinct silhouettes" },
+          { "action": "pickCanon", "utterance": "d4-3", "phrase": "canonical signature" }
+        ]
+      }
+    },
+    {
+      "key": "hash",
+      "chapter": 4,
+      "title": { "zh": "粗筛哈希与精确 XOR", "en": "Two-stage filter & exact XOR" },
+      "view": "hash",
+      "params": { "allowTrial": false },
+      "question": {
+        "answer": 1,
+        "zh": {
+          "prompt": "候选切片 C 和模板 P 面积都是 8、外接框都是 4 乘 4。通过第一阶段粗筛后，第二阶段必须做什么？",
+          "choices": [
+            "再核对一遍总面积是否等于 8",
+            "对齐 8 种 D4 朝向并计算精确异或面积",
+            "立刻对整张芯片跑全版图光刻仿真"
+          ],
+          "replies": [
+            "不对。面积和外接框只是粗特征，伪装图形也会撞哈希，再算一遍还是区分不开。",
+            "对。必须在 8 种 D4 朝向下做精确异或，只有异或面积等于 0 才算严格一致。",
+            "不对。全芯片光刻仿真代价太高，这正是需要几何匹配先筛掉误报的原因。"
+          ]
+        },
+        "en": {
+          "prompt": "Candidate C matches P's area (8) and bounding box (4×4). After passing Stage 1, what must Stage 2 compute?",
+          "choices": [
+            "Recheck that the total area equals 8",
+            "Align all 8 D4 orientations and compute exact XOR area",
+            "Run full optical simulation across the whole chip"
+          ],
+          "replies": [
+            "No — coarse features like area and bounding box collide on decoys, so checking them again proves nothing.",
+            "Right. Only aligning across all 8 D4 orientations and verifying XOR equals 0 confirms an exact match.",
+            "No — full-chip simulation is far too expensive; exact geometric verification filters false alarms first."
+          ]
+        }
+      },
+      "utterances": {
+        "zh": [
+          {
+            "id": "hash-1",
+            "displayText": "真实工具常用两阶段流水线：第一阶段只比廉价的粗特征，比如总面积 8 和外接框 4 乘 4，迅速刷掉绝大多数无关图形。",
+            "speechText": "真实工具常用两阶段流水线：第一阶段只比廉价的粗特征，比如总面积 8 和外接框 4 乘 4，迅速刷掉绝大多数无关图形。"
+          },
+          {
+            "id": "hash-2",
+            "displayText": "但粗特征会撞车！看这个伪装图形 D，它面积也是 8，外接框也是 4 乘 4，轻松骗过了第一阶段。",
+            "speechText": "但粗特征会撞车！看这个伪装图形 D，它面积也是 8，外接框也是 4 乘 4，轻松骗过了第一阶段。"
+          },
+          {
+            "id": "hash-3",
+            "displayText": "所以必须上第二阶段：对 P 和 D 做几何异或。重合的格子变绿，对不上的格子变红，异或面积等于 4，当场拒收！而旋转过的 Q 异或等于 0，确认命中。",
+            "speechText": "所以必须上第二阶段：对 P 和 D 做几何异或。重合的格子变绿，对不上的格子变红，异或面积等于 4，当场拒收！而旋转过的 Q 异或等于 0，确认命中。"
+          },
+          {
+            "id": "hash-4",
+            "displayText": "停下来判断一下：某切片通过了面积和外接框粗筛后，第二阶段必须做什么？",
+            "speechText": "停下来判断一下：某切片通过了面积和外接框粗筛后，第二阶段必须做什么？"
+          }
+        ],
+        "en": [
+          {
+            "id": "hash-1",
+            "displayText": "Production matchers use a two-stage pipeline: Stage 1 compares cheap invariants like area 8 and bounding box 4 by 4 to discard obvious mismatches fast.",
+            "speechText": "Production matchers use a two-stage pipeline: Stage 1 compares cheap invariants like area 8 and bounding box 4 by 4 to discard obvious mismatches fast."
+          },
+          {
+            "id": "hash-2",
+            "displayText": "Yet coarse features collide! Decoy D also has area 8 and box 4 by 4, so it slips straight past Stage 1.",
+            "speechText": "Yet coarse features collide! Decoy D also has area 8 and box 4 by 4, so it slips straight past Stage 1."
+          },
+          {
+            "id": "hash-3",
+            "displayText": "That is why Stage 2 runs exact Boolean XOR. Overlapping tiles turn green, mismatches flash crimson. D leaves an XOR area of 4 and is rejected, while rotated Q yields 0.",
+            "speechText": "That is why Stage 2 runs exact Boolean XOR. Overlapping tiles turn green, mismatches flash crimson. D leaves an XOR area of 4 and is rejected, while rotated Q yields 0."
+          },
+          {
+            "id": "hash-4",
+            "displayText": "Quick check: once a candidate survives Stage 1 area and bounding-box filtering, what must Stage 2 compute?",
+            "speechText": "Quick check: once a candidate survives Stage 1 area and bounding-box filtering, what must Stage 2 compute?"
+          }
+        ]
+      },
+      "cues": {
+        "zh": [
+          { "action": "showStage1", "utterance": "hash-1", "phrase": "总面积 8" },
+          { "action": "showDecoy", "utterance": "hash-2", "phrase": "伪装图形 D" },
+          { "action": "xorDecoy", "utterance": "hash-3", "phrase": "几何异或" },
+          { "action": "xorQ", "utterance": "hash-3", "phrase": "旋转过的 Q" },
+          { "action": "askCheck", "utterance": "hash-4", "phrase": "停下来判断" }
+        ],
+        "en": [
+          { "action": "showStage1", "utterance": "hash-1", "phrase": "area 8" },
+          { "action": "showDecoy", "utterance": "hash-2", "phrase": "Decoy D" },
+          { "action": "xorDecoy", "utterance": "hash-3", "phrase": "Boolean XOR" },
+          { "action": "xorQ", "utterance": "hash-3", "phrase": "rotated Q" },
+          { "action": "askCheck", "utterance": "hash-4", "phrase": "Quick check" }
+        ]
+      }
+    },
+    {
+      "key": "fuzzy",
+      "chapter": 5,
+      "title": { "zh": "近似匹配与容差阈值", "en": "Fuzzy IoU & tolerance" },
+      "view": "fuzzy",
+      "params": { "allowTrial": true },
+      "utterances": {
+        "zh": [
+          {
+            "id": "fuz-1",
+            "displayText": "现实里有些危险图形不一定严丝合缝，比如只偏移了一格的线端图形 F，同样可能触发光刻桥接。",
+            "speechText": "现实里有些危险图形不一定严丝合缝，比如只偏移了一格的线端图形 F，同样可能触发光刻桥接。"
+          },
+          {
+            "id": "fuz-2",
+            "displayText": "这时把异或放宽成相似度指标 IoU，也就是交集面积除以并集面积。精确匹配等于 1。",
+            "speechText": "这时把异或放宽成相似度指标 IoU，也就是交集面积除以并集面积。精确匹配等于 1。"
+          },
+          {
+            "id": "fuz-3",
+            "displayText": "图形 F 和模板 P 重合 7 格、并集 9 格，IoU 大约等于 0.78，而伪装图形 D 只有 0.60。阈值调高会漏报，调低会误报。",
+            "speechText": "图形 F 和模板 P 重合 7 格、并集 9 格，IoU 大约等于 0.78，而伪装图形 D 只有 0.60。阈值调高会漏报，调低会误报。"
+          }
+        ],
+        "en": [
+          {
+            "id": "fuz-1",
+            "displayText": "Real litho defects do not require pixel perfection. Shape F shifts a single corner tile yet can still bridge during printing.",
+            "speechText": "Real litho defects do not require pixel perfection. Shape F shifts a single corner tile yet can still bridge during printing."
+          },
+          {
+            "id": "fuz-2",
+            "displayText": "So matchers relax exact XOR into IoU: intersection area divided by union area. An exact match scores 1.00.",
+            "speechText": "So matchers relax exact XOR into IoU: intersection area divided by union area. An exact match scores 1.00."
+          },
+          {
+            "id": "fuz-3",
+            "displayText": "Shape F shares 7 of 9 union tiles with P, scoring 0.78, while decoy D scores only 0.60. Raising the threshold risks misses; lowering it invites false alarms.",
+            "speechText": "Shape F shares 7 of 9 union tiles with P, scoring 0.78, while decoy D scores only 0.60. Raising the threshold risks misses; lowering it invites false alarms."
+          }
+        ]
+      },
+      "cues": {
+        "zh": [
+          { "action": "showF", "utterance": "fuz-1", "phrase": "线端图形 F" },
+          { "action": "showIoU", "utterance": "fuz-2", "phrase": "交集面积除以并集面积" },
+          { "action": "sweepTau", "utterance": "fuz-3", "phrase": "阈值调高会漏报" }
+        ],
+        "en": [
+          { "action": "showF", "utterance": "fuz-1", "phrase": "Shape F" },
+          { "action": "showIoU", "utterance": "fuz-2", "phrase": "intersection area divided" },
+          { "action": "sweepTau", "utterance": "fuz-3", "phrase": "Raising the threshold" }
+        ]
+      }
+    },
+    {
+      "key": "scan",
+      "chapter": 6,
+      "title": { "zh": "全芯片滑窗过滤效果", "en": "Chip-wide scan pipeline" },
+      "view": "scan",
+      "params": { "allowTrial": false },
+      "utterances": {
+        "zh": [
+          {
+            "id": "scn-1",
+            "displayText": "现在把两阶段流水线放到 8 个候选窗口上连续扫一遍。",
+            "speechText": "现在把两阶段流水线放到 8 个候选窗口上连续扫一遍。"
+          },
+          {
+            "id": "scn-2",
+            "displayText": "5 个面积或外接框不符的窗口，在第一阶段就被秒拒，根本不用做昂贵的旋转对齐。",
+            "speechText": "5 个面积或外接框不符的窗口，在第一阶段就被秒拒，根本不用做昂贵的旋转对齐。"
+          },
+          {
+            "id": "scn-3",
+            "displayText": "只有 3 个候选进入第二阶段：伪装窗口被异或踢出，剩下的 2 个真热点，哪怕旋转镜像也能稳稳抓出。",
+            "speechText": "只有 3 个候选进入第二阶段：伪装窗口被异或踢出，剩下的 2 个真热点，哪怕旋转镜像也能稳稳抓出。"
+          }
+        ],
+        "en": [
+          {
+            "id": "scn-1",
+            "displayText": "Now sweep the two-stage pipeline across 8 candidate windows on a miniature chip.",
+            "speechText": "Now sweep the two-stage pipeline across 8 candidate windows on a miniature chip."
+          },
+          {
+            "id": "scn-2",
+            "displayText": "Five windows fail the cheap area or box check in Stage 1 and never pay for expensive D4 alignment.",
+            "speechText": "Five windows fail the cheap area or box check in Stage 1 and never pay for expensive D4 alignment."
+          },
+          {
+            "id": "scn-3",
+            "displayText": "Only 3 reach Stage 2: exact XOR rejects the decoy and catches both true hotspots, including the rotated copy.",
+            "speechText": "Only 3 reach Stage 2: exact XOR rejects the decoy and catches both true hotspots, including the rotated copy."
+          }
+        ]
+      },
+      "cues": {
+        "zh": [
+          { "action": "sweepStart", "utterance": "scn-1", "phrase": "8 个候选窗口" },
+          { "action": "dropFive", "utterance": "scn-2", "phrase": "5 个面积" },
+          { "action": "verifyThree", "utterance": "scn-3", "phrase": "只有 3 个候选" }
+        ],
+        "en": [
+          { "action": "sweepStart", "utterance": "scn-1", "phrase": "8 candidate windows" },
+          { "action": "dropFive", "utterance": "scn-2", "phrase": "Five windows fail" },
+          { "action": "verifyThree", "utterance": "scn-3", "phrase": "Only 3 reach" }
+        ]
+      }
+    },
+    {
+      "key": "handoff",
+      "chapter": 7,
+      "title": { "zh": "换一张新模板去实验", "en": "New template for the lab" },
+      "view": "handoff",
+      "params": { "allowTrial": false },
+      "utterances": {
+        "zh": [
+          {
+            "id": "hand-1",
+            "displayText": "轮到你了：实验里换成了一个全新的 8 格钩形模板 H，以及 6 个候选切片 C1 到 C6。",
+            "speechText": "轮到你了：实验里换成了一个全新的 8 格钩形模板 H，以及 6 个候选切片 C1 到 C6。"
+          },
+          {
+            "id": "hand-2",
+            "displayText": "先做第一阶段面积粗筛，再亲手旋转翻转叠加层做异或对齐，最后在容差 0.75 下给每个候选打上最终判决。",
+            "speechText": "先做第一阶段面积粗筛，再亲手旋转翻转叠加层做异或对齐，最后在容差 0.75 下给每个候选打上最终判决。"
+          }
+        ],
+        "en": [
+          {
+            "id": "hand-1",
+            "displayText": "Your turn: the lab introduces a brand-new 8-tile hook template H alongside six candidates, C1 through C6.",
+            "speechText": "Your turn: the lab introduces a brand-new 8-tile hook template H alongside six candidates, C1 through C6."
+          },
+          {
+            "id": "hand-2",
+            "displayText": "Filter Stage 1 first, physically rotate and mirror the overlay to check XOR, then classify every clip under tolerance 0.75.",
+            "speechText": "Filter Stage 1 first, physically rotate and mirror the overlay to check XOR, then classify every clip under tolerance 0.75."
+          }
+        ]
+      },
+      "cues": {
+        "zh": [
+          { "action": "showH", "utterance": "hand-1", "phrase": "模板 H" },
+          { "action": "showSteps", "utterance": "hand-2", "phrase": "容差 0.75" }
+        ],
+        "en": [
+          { "action": "showH", "utterance": "hand-1", "phrase": "template H" },
+          { "action": "showSteps", "utterance": "hand-2", "phrase": "tolerance 0.75" }
+        ]
+      }
+    }
+  ]
+}

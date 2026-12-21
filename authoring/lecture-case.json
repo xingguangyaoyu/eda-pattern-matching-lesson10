@@ -1,0 +1,27 @@
+{
+  "id": "pm-lecture",
+  "gridSize": 6,
+  "description": "Asymmetric 8-tile L-notch litho hotspot motif P on a 6x6 clip grid (all 8 D4 symmetries are distinct).",
+  "template": {
+    "id": "P",
+    "cells": [[1,1],[1,2],[1,3],[1,4],[2,1],[3,1],[3,2],[4,1]]
+  },
+  "candidates": {
+    "Q_rot90": {
+      "label": "Q",
+      "desc": "Exact 90° CW rotated copy of P",
+      "transform": { "rot": 1, "flip": false },
+      "cells": [[1,4],[2,4],[3,4],[4,4],[1,3],[1,2],[2,2],[1,1]]
+    },
+    "D_decoy": {
+      "label": "D",
+      "desc": "Hash-collision decoy: same area=8 and bbox=4x4, different corner notch (XOR=4, IoU=0.60)",
+      "cells": [[1,1],[1,2],[1,3],[1,4],[2,2],[3,2],[4,2],[4,1]]
+    },
+    "F_fuzzy": {
+      "label": "F",
+      "desc": "Slightly shifted line-end (1-cell pullback + 1-cell extension: |∩|=7, |∪|=9, XOR=2, IoU=0.78)",
+      "cells": [[1,1],[1,2],[1,3],[1,4],[2,1],[3,1],[3,2],[4,2]]
+    }
+  }
+}
