@@ -154,7 +154,7 @@ function marginNote(title, lines, x = 738, y = 84) {
     if (item.gap) { cy += item.gap; continue; }
     const op = item.op == null ? 1 : r2(item.op);
     if (op <= 0.02) continue;
-    out += `<text x="${x}" y="${cy}" font-size="${item.size || 14}" font-weight="${item.bold ? 700 : 400}" fill="${item.color || INK}" opacity="${op}">${item.text}</text>`;
+    out += `<text${item.mono ? ' class="f-mono"' : ""} x="${x}" y="${cy}" font-size="${item.size || 14}" font-weight="${item.bold ? 700 : 400}" fill="${item.color || INK}" opacity="${op}">${item.text}</text>`;
     cy += item.lh || 25;
   }
   out += `</g>`;
@@ -348,6 +348,8 @@ function viewClip(scene, time, L) {
     { gap: 10 },
     { text: "minX = 1, minY = 1", color: MUTED, op: pSnap },
     { text: L.localPos, color: TEAL, bold: true, op: pSnap },
+    { gap: 10 },
+    { text: "N(S)={(x−xmin,y−ymin)}", color: INK, mono: true, size: 11.2, op: 0.45 + 0.55 * pSnap },
   ]);
   return out;
 }
@@ -409,7 +411,11 @@ function viewD4(scene, time, L) {
     { text: L.d4Sub, op: 1, bold: true },
     { text: L.d4Count, color: TEAL, op: 0.4 + 0.6 * pFlip },
     { gap: 10 },
-    { text: L.canon, color: TEAL, bold: true, op: pCanon },
+    { text: "flip: (x,y)↦(−x, y)", color: INK, mono: true, size: 11.2, op: 0.4 + 0.6 * pFlip, lh: 20 },
+    { text: "rot90: (x,y)↦(y, −x)", color: INK, mono: true, size: 11.2, op: 0.4 + 0.6 * pRing, lh: 22 },
+    { gap: 8 },
+    { text: L.canon, color: TEAL, bold: true, op: pCanon, lh: 22 },
+    { text: "min(g∈D4) k(N(g(S)))", color: TEAL, mono: true, size: 11.2, bold: true, op: 0.35 + 0.65 * pCanon },
   ]);
   return out;
 }
@@ -475,11 +481,13 @@ function viewHash(scene, time, L) {
 
   out += marginNote(L.tag(scene.chapter, scene.title), [
     { text: L.pass1, color: AMBER, op: 0.65 + 0.35 * pS1 },
+    { text: "f=(|S|,min(w,h),max(w,h))", color: AMBER, mono: true, size: 10.6, op: 0.6 + 0.4 * pS1, lh: 22 },
     { text: L.collision, color: CRIMSON, bold: true, op: pD },
-    { gap: 10 },
-    { text: L.xorD, color: CRIMSON, bold: true, op: pXorD },
-    { text: L.xorQ, color: TEAL, bold: true, op: pXorQ },
-    { gap: 12 },
+    { gap: 8 },
+    { text: L.xorD, color: CRIMSON, bold: true, op: pXorD, lh: 22 },
+    { text: L.xorQ, color: TEAL, bold: true, op: pXorQ, lh: 22 },
+    { text: "min|N(A)⊕N(g(B))|=0", color: INK, mono: true, size: 11.2, op: Math.max(0.35, pXorQ), lh: 22 },
+    { gap: 8 },
     { text: L.askNext, color: AMBER, bold: true, size: 15, op: pAsk },
   ]);
   return out;
@@ -538,7 +546,10 @@ function viewFuzzy(scene, time, state, L) {
   out += marginNote(L.tag(scene.chapter, scene.title), [
     { text: "F: 7 / 9 ≈ 0.78", color: TEAL, bold: true, op: 1 },
     { text: "D: 6 / 10 = 0.60", color: CRIMSON, op: 1 },
-    { gap: 10 },
+    { gap: 8 },
+    { text: "IoU=max|A∩gB|/|A∪gB|", color: INK, mono: true, size: 10.8, op: 1, lh: 20 },
+    { text: "XOR = |∪| − |∩|", color: MUTED, mono: true, size: 11.2, op: 1, lh: 22 },
+    { gap: 8 },
     { text: `τ = ${tau.toFixed(2)}`, color: AMBER, bold: true, size: 17, op: 1 },
     { text: fHit ? `F → ${L.flagged}` : `F → ${L.ignored}`, color: fHit ? TEAL : MUTED, op: 1 },
     { text: dHit ? `D → ${L.falseAlarm}` : `D → ${L.blocked}`, color: dHit ? CRIMSON : TEAL, op: 1 },

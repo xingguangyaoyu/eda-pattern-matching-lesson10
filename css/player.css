@@ -53,6 +53,7 @@ input[type=range]{user-select:none;-webkit-user-select:none}
 .stage-frame{position:relative;container-type:inline-size;margin:0 auto;width:100%;max-width:745px}
 #stage{display:block;width:100%;aspect-ratio:960/640;user-select:none}
 #stage text,#lab-svg text{font-family:system-ui,"Segoe UI","Noto Sans SC","PingFang SC",sans-serif}
+#stage text.f-mono{font-family:ui-monospace,"Cascadia Code","JetBrains Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
 
 /* Word-level karaoke captions INSIDE the 960x640 frame */
 .caption{position:absolute;left:0;right:0;bottom:0;margin:0;padding:22px 6% 10px;text-align:center;
@@ -110,6 +111,11 @@ input[type=range]{user-select:none;-webkit-user-select:none}
 .tx-t{display:inline-block;font-family:ui-monospace,monospace;font-size:11px;color:#60736d;margin-right:6px;font-variant-numeric:tabular-nums}
 
 .notes-box h4{margin:0 0 8px;font-size:13.5px;color:#172b29}
+.notes-formula{margin:10px 0 8px;padding:9px 11px;border-radius:7px;border:1px solid #d5ded2;background:#f4f7f2;color:#172b29}
+.notes-formula-lbl{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#2d685f;font-weight:700;margin-bottom:4px}
+.notes-formula-expr{font-family:ui-monospace,"Cascadia Code","JetBrains Mono",Menlo,monospace;font-size:10.9px;line-height:1.72;font-variant-numeric:tabular-nums;overflow-x:auto;color:#172b29}
+.notes-formula-expr sub{font-size:.76em;line-height:0}
+.notes-formula-desc{margin:5px 0 0;font-size:11.5px;line-height:1.48;color:#4a5e58}
 .notes-list{margin:0;padding-left:18px;font-size:13px;color:#2b403c;display:grid;gap:7px;line-height:1.52}
 .notes-limit{margin-top:14px;padding-top:10px;border-top:1px solid #e2e8e0;font-size:12px;color:#60736d;line-height:1.5}
 .notes-replay{margin-top:10px;font-size:12px;padding:5px 10px}

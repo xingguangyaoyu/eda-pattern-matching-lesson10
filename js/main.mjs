@@ -9,10 +9,10 @@ import wordsZh from "./words-zh.mjs?v=3";
 import wordsEn from "./words-en.mjs?v=3";
 import reaxMeta from "./reax-meta.mjs?v=3";
 import { mountInteractive } from "./engine.mjs?v=3";
-import { renderScene } from "./stage.mjs?v=4";
+import { renderScene } from "./stage.mjs?v=5";
 import { mountLab } from "./lab.mjs?v=3";
 import { mountQuiz } from "./quiz.mjs?v=3";
-import { COPY } from "./i18n.mjs?v=3";
+import { COPY } from "./i18n.mjs?v=4";
 
 const packs = { zh: dataZh, en: dataEn };
 const wordsByLang = { zh: wordsZh, en: wordsEn };
@@ -90,9 +90,18 @@ function renderNotes(scene) {
   if (!box || !scene) return;
   const L = COPY[curLang];
   const lines = L.sceneNotes[scene.key] || [];
+  const fm = L.sceneFormulas?.[scene.key];
+  const fmHtml = fm
+    ? `<div class="notes-formula">
+        <div class="notes-formula-lbl">${escapeHtml(L.formulaLabel)}</div>
+        <div class="notes-formula-expr">${fm.expr}</div>
+        ${fm.desc ? `<p class="notes-formula-desc">${fm.desc}</p>` : ""}
+      </div>`
+    : "";
   box.innerHTML = `
     <h4>${scene.chapter}. ${escapeHtml(scene.title)}</h4>
     <ul class="notes-list">${lines.map((l) => `<li>${escapeHtml(l)}</li>`).join("")}</ul>
+    ${fmHtml}
     <button type="button" class="notes-replay" id="btn-replay-scene">${L.replayScene}</button>
     <p class="notes-limit"><strong>${L.notesLimitTitle}：</strong>${escapeHtml(L.notesLimit)}</p>
   `;

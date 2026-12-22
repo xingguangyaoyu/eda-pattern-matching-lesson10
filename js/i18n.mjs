@@ -32,6 +32,25 @@ export const COPY = {
     noMatches: "没有匹配的句子。",
     notesLimitTitle: "模型边界",
     notesLimit: "本课用 6×6 离散格演示 D4 正交对称与 IoU 匹配；工业级工具还会处理连续多边形裁剪、多金属层堆叠与光刻模糊核评分。",
+    formulaLabel: "核心公式",
+    sceneFormulas: {
+      clip: {
+        expr: "N(S) = {(x−x<sub>min</sub>, y−y<sub>min</sub>)}<br><span style=\"color:#4a5e58\">∀ (x, y) ∈ S</span>",
+        desc: "x<sub>min</sub> = min x，y<sub>min</sub> = min y；消除平移偏移。",
+      },
+      d4: {
+        expr: "flip:&nbsp; (x, y) ↦ (−x, y)<br>rot90: (x, y) ↦ (y, −x)<br>Sig(S) = min<sub>g∈D<sub>4</sub></sub> k(N(g(S)))",
+        desc: "可选水平镜像 + 顺时针 90° 旋转 r∈{0,1,2,3}，取字典序最小键 k(·)。",
+      },
+      hash: {
+        expr: "f(S) = (|S|, min(w,h), max(w,h))<br>XOR = min<sub>g∈D<sub>4</sub></sub> |N(A)⊕N(g(B))| = 0",
+        desc: "粗筛 f(A) = f(B) 为必要条件（会有碰撞）；XOR = 0 才精确命中。",
+      },
+      fuzzy: {
+        expr: "IoU(A, B) = max<sub>g∈D<sub>4</sub></sub><br>|N(A)∩N(g(B))| / |N(A)∪N(g(B))| ≥ τ",
+        desc: "本课实验 τ = 0.75，且 XOR = |∪| − |∩|（平局取最小 XOR）。",
+      },
+    },
     reviewBtn: "回看",
     ckptLabel: "随堂检查点",
     cont: "继续",
@@ -174,6 +193,25 @@ export const COPY = {
     noMatches: "No matching lines.",
     notesLimitTitle: "Model boundary",
     notesLimit: "This lesson uses a discrete 6×6 grid to explain D4 symmetry and IoU. Production tools handle continuous polygon clipping, multi-layer stacks, and optical kernel scoring.",
+    formulaLabel: "Core formula",
+    sceneFormulas: {
+      clip: {
+        expr: "N(S) = {(x−x<sub>min</sub>, y−y<sub>min</sub>)}<br><span style=\"color:#4a5e58\">∀ (x, y) ∈ S</span>",
+        desc: "x<sub>min</sub> = min x, y<sub>min</sub> = min y; removes translation offset.",
+      },
+      d4: {
+        expr: "flip:&nbsp; (x, y) ↦ (−x, y)<br>rot90: (x, y) ↦ (y, −x)<br>Sig(S) = min<sub>g∈D<sub>4</sub></sub> k(N(g(S)))",
+        desc: "Optional flip + r∈{0,1,2,3} CW 90° rotations; pick smallest sorted key k(·).",
+      },
+      hash: {
+        expr: "f(S) = (|S|, min(w,h), max(w,h))<br>XOR = min<sub>g∈D<sub>4</sub></sub> |N(A)⊕N(g(B))| = 0",
+        desc: "Stage 1 f(A) = f(B) is necessary (collisions possible); XOR = 0 confirms exact match.",
+      },
+      fuzzy: {
+        expr: "IoU(A, B) = max<sub>g∈D<sub>4</sub></sub><br>|N(A)∩N(g(B))| / |N(A)∪N(g(B))| ≥ τ",
+        desc: "Lab uses τ = 0.75, with XOR = |∪| − |∩| (ties broken by smallest XOR).",
+      },
+    },
     reviewBtn: "Review",
     ckptLabel: "CHECKPOINT",
     cont: "Continue",
