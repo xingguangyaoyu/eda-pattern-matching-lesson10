@@ -259,3 +259,12 @@ footer{padding:6px 24px 32px}
   .pm-thumbs{grid-template-columns:repeat(3,minmax(0,1fr))}
   .pm-stat{margin-left:0;width:100%}
 }
+/* Clean topbar page+video language toggle (decoupled from subtitle select) */
+.site-lang{display:inline-flex;border:1px solid #c3ccc3;border-radius:7px;overflow:hidden;background:#fff}
+.site-lang button{border:0;border-radius:0;padding:4px 10px;font-size:12px;font-weight:600;color:#49615b;background:transparent;min-width:44px}
+.site-lang button + button{border-left:1px solid #d8dfd6}
+.site-lang button:hover{background:#edf3ec;color:#172b29}
+.site-lang button[aria-pressed=true]{background:#2d685f;color:#fff}
+@media (max-width:480px){
+  .site-lang{margin-left:auto}
+}

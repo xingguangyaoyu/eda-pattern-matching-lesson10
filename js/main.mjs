@@ -1,15 +1,18 @@
-// Entry module for pattern-matching-lesson10 (v30 clean paper-ink cinema player).
+// Entry module for pattern-matching-lesson10 (v31).
+// Uses adapter.renderCaption as the SINGLE owner of #caption -> ZERO blinking!
+// Adds clean topbar 中文 | EN toggle synced 1:1 with #audio-lang (page + video),
+// while #sub-lang remains completely independent (zh / en / both / off).
 
-import dataZh from "./data-zh.mjs?v=1";
-import dataEn from "./data-en.mjs?v=1";
-import wordsZh from "./words-zh.mjs?v=1";
-import wordsEn from "./words-en.mjs?v=1";
-import reaxMeta from "./reax-meta.mjs?v=1";
-import { mountInteractive } from "./engine.mjs?v=1";
-import { renderScene } from "./stage.mjs?v=2";
-import { mountLab } from "./lab.mjs?v=1";
-import { mountQuiz } from "./quiz.mjs?v=1";
-import { COPY } from "./i18n.mjs?v=1";
+import dataZh from "./data-zh.mjs?v=3";
+import dataEn from "./data-en.mjs?v=3";
+import wordsZh from "./words-zh.mjs?v=3";
+import wordsEn from "./words-en.mjs?v=3";
+import reaxMeta from "./reax-meta.mjs?v=3";
+import { mountInteractive } from "./engine.mjs?v=3";
+import { renderScene } from "./stage.mjs?v=4";
+import { mountLab } from "./lab.mjs?v=3";
+import { mountQuiz } from "./quiz.mjs?v=3";
+import { COPY } from "./i18n.mjs?v=3";
 
 const packs = { zh: dataZh, en: dataEn };
 const wordsByLang = { zh: wordsZh, en: wordsEn };
@@ -24,7 +27,7 @@ let engineApi = null;
 let curLang = initAudio;
 let curSceneKey = "";
 let curUttId = "";
-let lastKaraokeKey = "";
+let lastCapKey = "";
 let txQuery = "";
 
 const reaxAudio = new Audio();
@@ -43,6 +46,12 @@ const quiz = mountQuiz(document.getElementById("quiz-section"), {
     engineApi?.locate(sec);
   },
 });
+
+function syncTopLangButtons(lang) {
+  document.querySelectorAll("[data-site-lang]").forEach((btn) => {
+    btn.setAttribute("aria-pressed", String(btn.getAttribute("data-site-lang") === lang));
+  });
+}
 
 function renderMarkers(data) {
   const box = document.getElementById("seek-markers");
@@ -107,29 +116,55 @@ function buildKaraokeHtml(text, words, spokenCount) {
   return `<span class="kw spoken">${escapeHtml(text.slice(0, splitIdx))}</span><span class="kw">${escapeHtml(text.slice(splitIdx))}</span>`;
 }
 
-function updateKaraokeCaption(state, data) {
-  const capEl = document.getElementById("caption");
-  const qOpen = !document.getElementById("question")?.hidden;
-  if (!capEl || state.trial || qOpen || subMode === "off") return;
-  const cue = data.captions.find((c) => state.time >= c.start && state.time < c.end);
-  if (!cue) return;
+// SINGLE OWNER of #caption — called directly by engine.mjs, ZERO frame-to-frame blinking!
+function renderCaption(capEl, { state, data, cue, capText, qOpen }) {
+  if (subMode === "off" || state.trial || qOpen) {
+    if (!capEl.hidden) capEl.hidden = true;
+    lastCapKey = `hidden|${subMode}|${qOpen}|${Boolean(state.trial)}`;
+    return;
+  }
+  const activeCue = cue || data.captions.filter((c) => c.end <= state.time).slice(-1)[0];
+  const keepPrev = cue || (activeCue && state.time - activeCue.end < 0.8);
+  if (!keepPrev || !activeCue) {
+    if (!capText) {
+      if (!capEl.hidden) capEl.hidden = true;
+      lastCapKey = "empty";
+      return;
+    }
+    const key = `plain|${subMode}|${capText}`;
+    if (key !== lastCapKey) {
+      lastCapKey = key;
+      capEl.textContent = capText;
+    }
+    capEl.hidden = false;
+    return;
+  }
+
   const lang = data.lang;
   const other = lang === "zh" ? "en" : "zh";
-  const words = wordsByLang[lang]?.[cue.utteranceId];
+  const words = wordsByLang[lang]?.[activeCue.utteranceId];
   let spokenCount = 0;
-  if (words?.length) for (let i = 0; i < words.length; i++) if (state.time >= words[i][1]) spokenCount = i + 1;
-  const key = `${subMode}|${lang}|${cue.utteranceId}|${spokenCount}`;
-  if (key === lastKaraokeKey) return;
-  lastKaraokeKey = key;
-  if (subMode === lang && words?.length) {
-    capEl.innerHTML = buildKaraokeHtml(cue.text, words, spokenCount);
-    capEl.hidden = false;
-  } else if (subMode === "both") {
-    const primary = buildKaraokeHtml(cue.text, words, spokenCount);
-    const alt = packs[other].captions.find((c) => c.utteranceId === cue.utteranceId)?.text || "";
-    capEl.innerHTML = `${primary}${alt ? `<span class="cap-sub">${escapeHtml(alt)}</span>` : ""}`;
-    capEl.hidden = false;
+  if (words?.length) {
+    for (let i = 0; i < words.length; i++) {
+      if (state.time >= words[i][1]) spokenCount = i + 1;
+    }
   }
+
+  const key = `${subMode}|${lang}|${activeCue.utteranceId}|${spokenCount}|${capText}`;
+  if (key === lastCapKey) return;
+  lastCapKey = key;
+
+  if (subMode === lang && words?.length) {
+    capEl.innerHTML = buildKaraokeHtml(activeCue.text, words, spokenCount);
+  } else if (subMode === "both") {
+    const primary = buildKaraokeHtml(activeCue.text, words, spokenCount);
+    const alt = packs[other].captions.find((c) => c.utteranceId === activeCue.utteranceId)?.text || "";
+    capEl.innerHTML = `${primary}${alt ? `<span class="cap-sub">${escapeHtml(alt)}</span>` : ""}`;
+  } else {
+    // Independent single other-language caption (no karaoke mismatch)
+    capEl.textContent = capText || packs[subMode]?.captions.find((c) => c.utteranceId === activeCue.utteranceId)?.text || "";
+  }
+  capEl.hidden = false;
 }
 
 function applyPage(lang) {
@@ -159,13 +194,22 @@ function applyPage(lang) {
   if (dl) dl.innerHTML = L.facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
   const subSel = document.getElementById("sub-lang");
   if (subSel && subMode === "both") subSel.value = "both";
+  syncTopLangButtons(curLang);
   renderMarkers(packs[curLang]);
-  lastKaraokeKey = ""; curSceneKey = ""; curUttId = "";
+  lastCapKey = ""; curSceneKey = ""; curUttId = "";
   lab.setLang(curLang);
   quiz.setLang(curLang, sceneStartMap(curLang));
 }
 
-function wireSidebarAndFocus() {
+function wireControls() {
+  // Topbar page + video language pill -> switches audioLang & entire page, keeps sub-lang independent!
+  document.querySelectorAll("[data-site-lang]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.getAttribute("data-site-lang");
+      if (target && target !== curLang) engineApi?.setAudioLang(target);
+    });
+  });
+
   document.querySelectorAll(".side-tab").forEach((tab) => {
     tab.addEventListener("click", () => {
       const target = tab.getAttribute("data-side");
@@ -194,7 +238,7 @@ function wireSidebarAndFocus() {
   const subSel = document.getElementById("sub-lang");
   subSel?.addEventListener("change", (ev) => {
     const v = ev.target.value;
-    subMode = v; lastKaraokeKey = "";
+    subMode = v; lastCapKey = "";
     if (v === "both") { ev.stopImmediatePropagation(); engineApi?.setCaptionLang(curLang); subSel.value = "both"; }
   }, true);
   document.getElementById("choices")?.addEventListener("click", (ev) => {
@@ -211,6 +255,7 @@ function wireSidebarAndFocus() {
 
 const adapter = {
   renderScene: (scene, time, state, data) => renderScene(scene, time, state, data),
+  renderCaption,
   trialBaseline: () => ({ tau: 0.75 }),
   trialBad: (state) => Number(state.trial?.tau ?? 0.75) <= 0.6,
   reportTrial: (state, _scene, data) => COPY[data.lang === "en" ? "en" : "zh"].trialStatus(Number(state.trial?.tau ?? 0.75)),
@@ -221,10 +266,9 @@ const adapter = {
       if (scene?.params?.allowTrial) api.beginTrial(scene);
     });
     document.getElementById("return")?.addEventListener("click", () => api.endTrial());
-    wireSidebarAndFocus();
+    wireControls();
   },
   syncBench: (state, scene, data) => {
-    updateKaraokeCaption(state, data);
     if (scene?.key !== curSceneKey) {
       curSceneKey = scene?.key || "";
       renderNotes(scene);

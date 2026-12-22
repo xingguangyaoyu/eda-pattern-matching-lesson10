@@ -1,6 +1,7 @@
-// Continuous time-driven 960x640 SVG stage renderer for pattern-matching-lesson10.
-// Paper-ink editorial style matching compaction-lesson05 / routing-global-lesson02.
-// Every frame is a pure function of `time` (audio clock).
+// Refined, ZERO-blank-opening-frame, 100%-localized 960x640 SVG stage renderer
+// for pattern-matching-lesson10 (v31).
+// Every scene renders a complete, legible base composition at t = scene.start;
+// phrase cues drive motion, transformations, highlights, and verdicts.
 
 import { phaseAt, smooth, interpolate } from "./motion-kit.mjs";
 import {
@@ -11,7 +12,6 @@ import {
   transformCells,
   normalize,
   centerInGrid,
-  bestD4Match,
 } from "./model.mjs";
 
 const PAPER = "#fcfcf8";
@@ -38,15 +38,25 @@ const LABELS = {
     rawCmp: "直接逐格比对",
     missed: "漏报！一半对不上",
     goal: "需要：规范化 + 签名",
+    pMeta: "P：面积 8，框 4×4",
+    qMeta: "Q = P 顺时针转 90°",
     globalPos: "芯片位置 (42, 18)",
     localPos: "局部原点 (0, 0)",
-    d4Title: "8 种 D4 朝向",
+    clipWin: "6 × 6 切片窗口",
+    clipRaw: "局部窗口 [0..5]",
+    d4Title: "8 种 D4 对称朝向",
+    d4Sub: "4 个旋转 × 2 种镜像",
+    d4Count: "= 8 个互异朝向",
     canon: "字典序最小 = 规范签名",
-    stage1: "粗筛：面积=8, 框=4×4",
+    canonBadge: "规范签名 ★",
+    stage1: "粗筛：面积 = 8，外接框 = 4×4",
     pass1: "通过粗筛 ✓",
     collision: "撞哈希！",
     xorD: "XOR = 4 → 拒收 ✕",
     xorQ: "XOR = 0 → 命中 ✓",
+    overlapLeg: "重合 (∩)",
+    xorLeg: "异或冲突 (⊕)",
+    askNext: "随堂检查点 → ?",
     iouLbl: "IoU = |∩| / |∪|",
     fuzzyF: "近似 F (IoU = 0.78)",
     decoyD: "伪装 D (IoU = 0.60)",
@@ -56,12 +66,21 @@ const LABELS = {
     blocked: "已拦截",
     scanInit: "8 个候选窗口",
     scanDrop: "粗筛秒拒 5 个",
-    scanExact: "精确检查 3 个 → 抓出 2 热点",
+    scanExact: "精确检查 3 个 → 检出 2 热点",
+    scanWaiting: "待粗筛",
+    scanSkipped: "已跳过",
+    scanRejected: "已拒收",
+    scanHit: "热点 ★",
+    scanFunnel: "8 个窗口  →  粗筛秒拒 5 个  →  3 次 D4 精确验证  →  检出 2 个真热点",
+    areaLbl: (a) => `面积 ${a}`,
+    boxLbl: (b) => `框 ${b}`,
     labNew: "新模板 H（8 格）",
     labGoal: "6 个候选 · 容差 τ = 0.75",
     labGo: "↓ 在下方实验动手筛选与对齐",
     rot: "转",
     flip: "镜像",
+    qWait: "Q（旋转 90°）",
+    dWait: "D（撞哈希伪装）",
   },
   en: {
     tag: (ch, t) => `${ch} · ${t}`,
@@ -70,15 +89,25 @@ const LABELS = {
     rawCmp: "Raw cell compare",
     missed: "MISSED! Half disagree",
     goal: "Need: canonicalize + hash",
+    pMeta: "P: area 8, box 4×4",
+    qMeta: "Q = rotate90(P)",
     globalPos: "Chip pos (42, 18)",
     localPos: "Local origin (0, 0)",
-    d4Title: "8 D4 orientations",
+    clipWin: "6 × 6 clip window",
+    clipRaw: "Local window [0..5]",
+    d4Title: "8 D4 symmetries",
+    d4Sub: "4 rotations × 2 flips",
+    d4Count: "= 8 distinct states",
     canon: "Smallest sorted key = hash",
-    stage1: "Stage 1: area=8, box=4×4",
+    canonBadge: "CANONICAL ★",
+    stage1: "Stage 1: area = 8, box = 4×4",
     pass1: "Passed Stage 1 ✓",
     collision: "Collision!",
     xorD: "XOR = 4 → Reject ✕",
     xorQ: "XOR = 0 → Hit ✓",
+    overlapLeg: "Overlap (∩)",
+    xorLeg: "XOR mismatch (⊕)",
+    askNext: "Checkpoint → ?",
     iouLbl: "IoU = |∩| / |∪|",
     fuzzyF: "Fuzzy F (IoU = 0.78)",
     decoyD: "Decoy D (IoU = 0.60)",
@@ -89,11 +118,20 @@ const LABELS = {
     scanInit: "8 candidate clips",
     scanDrop: "5 dropped in Stage 1",
     scanExact: "3 exact checks → 2 hits",
+    scanWaiting: "Stage 1...",
+    scanSkipped: "SKIPPED",
+    scanRejected: "REJECTED",
+    scanHit: "HOTSPOT ★",
+    scanFunnel: "8 clips  →  Stage 1 drops 5  →  3 exact D4 checks  →  2 true hotspots",
+    areaLbl: (a) => `area=${a}`,
+    boxLbl: (b) => `box=${b}`,
     labNew: "New template H (8 tiles)",
     labGoal: "6 clips · tolerance τ = 0.75",
     labGo: "↓ Filter and align in the lab below",
     rot: "rot",
     flip: "flip",
+    qWait: "Q (rot 90°)",
+    dWait: "D (collision decoy)",
   },
 };
 
@@ -123,7 +161,6 @@ function marginNote(title, lines, x = 738, y = 84) {
   return out;
 }
 
-/** Draw a 6x6 Manhattan clip grid (y grows UP visually!). */
 function drawClipGrid(ox, oy, cellSz, cells, opts = {}) {
   const n = opts.n || 6;
   const total = n * cellSz;
@@ -135,17 +172,17 @@ function drawClipGrid(ox, oy, cellSz, cells, opts = {}) {
 
   let out = `<g opacity="${op}">`;
   if (title) {
-    out += `<text x="${r1(ox + total / 2)}" y="${oy - 12}" text-anchor="middle" font-size="13.5" font-weight="700" fill="${titleColor}">${title}</text>`;
+    out += `<text x="${r1(ox + total / 2)}" y="${oy - 12}" text-anchor="middle" font-size="${opts.titleSize || 13.5}" font-weight="700" fill="${titleColor}">${title}</text>`;
   }
   out += `<rect x="${ox}" y="${oy}" width="${total}" height="${total}" rx="6" fill="#fff" stroke="${opts.frameStroke || RULE}" stroke-width="${opts.frameWidth || 1.4}"/>`;
   for (let i = 1; i < n; i++) {
-    out += `<line x1="${ox + i * cellSz}" y1="${oy}" x2="${ox + i * cellSz}" y2="${oy + total}" stroke="${GRID_LINE}" stroke-width="1"/>`;
-    out += `<line x1="${ox}" y1="${oy + i * cellSz}" x2="${ox + total}" y2="${oy + i * cellSz}" stroke="${GRID_LINE}" stroke-width="1"/>`;
+    out += `<line x1="${ox + i * cellSz}" y1="${oy}" x2="${ox + i * cellSz}" y2="${oy + total}" stroke="${GRID_LINE}" stroke-width="0.9"/>`;
+    out += `<line x1="${ox}" y1="${oy + i * cellSz}" x2="${ox + total}" y2="${oy + i * cellSz}" stroke="${GRID_LINE}" stroke-width="0.9"/>`;
   }
   for (const [cx, cy] of cells) {
-    const px = ox + cx * cellSz + 2;
-    const py = oy + (n - 1 - cy) * cellSz + 2;
-    out += `<rect x="${px}" y="${py}" width="${cellSz - 4}" height="${cellSz - 4}" rx="4" fill="${fill}" fill-opacity="${opts.fillOp ?? 0.85}" stroke="${stroke}" stroke-width="1.3"/>`;
+    const px = ox + cx * cellSz + 1.8;
+    const py = oy + (n - 1 - cy) * cellSz + 1.8;
+    out += `<rect x="${r1(px)}" y="${r1(py)}" width="${r1(cellSz - 3.6)}" height="${r1(cellSz - 3.6)}" rx="${opts.rx || 3.5}" fill="${fill}" fill-opacity="${opts.fillOp ?? 0.88}" stroke="${stroke}" stroke-width="${opts.cellSw || 1.1}"/>`;
   }
   if (opts.axes) {
     for (let i = 0; i < n; i++) {
@@ -157,7 +194,6 @@ function drawClipGrid(ox, oy, cellSz, cells, opts = {}) {
   return out;
 }
 
-/** Draw an overlay XOR grid: green = overlap, crimson = mismatch. */
 function drawXorGrid(ox, oy, cellSz, aCells, bCells, opts = {}) {
   const n = 6;
   const total = n * cellSz;
@@ -168,7 +204,7 @@ function drawXorGrid(ox, oy, cellSz, aCells, bCells, opts = {}) {
   if (opts.title) {
     out += `<text x="${r1(ox + total / 2)}" y="${oy - 12}" text-anchor="middle" font-size="13.5" font-weight="700" fill="${opts.titleColor || INK}">${opts.title}</text>`;
   }
-  out += `<rect x="${ox}" y="${oy}" width="${total}" height="${total}" rx="6" fill="#fff" stroke="${opts.frameStroke || RULE}" stroke-width="1.6"/>`;
+  out += `<rect x="${ox}" y="${oy}" width="${total}" height="${total}" rx="6" fill="#fff" stroke="${opts.frameStroke || RULE}" stroke-width="${opts.frameWidth || 1.6}"/>`;
   for (let i = 1; i < n; i++) {
     out += `<line x1="${ox + i * cellSz}" y1="${oy}" x2="${ox + i * cellSz}" y2="${oy + total}" stroke="${GRID_LINE}" stroke-width="1"/>`;
     out += `<line x1="${ox}" y1="${oy + i * cellSz}" x2="${ox + total}" y2="${oy + i * cellSz}" stroke="${GRID_LINE}" stroke-width="1"/>`;
@@ -181,7 +217,7 @@ function drawXorGrid(ox, oy, cellSz, aCells, bCells, opts = {}) {
       const px = ox + x * cellSz + 2;
       const py = oy + (n - 1 - y) * cellSz + 2;
       if (inA && inB) {
-        out += `<rect x="${px}" y="${py}" width="${cellSz - 4}" height="${cellSz - 4}" rx="4" fill="${TEAL}" fill-opacity="0.88" stroke="#1f4438" stroke-width="1.2"/>`;
+        out += `<rect x="${px}" y="${py}" width="${cellSz - 4}" height="${cellSz - 4}" rx="4" fill="${TEAL}" fill-opacity="0.9" stroke="#1f4438" stroke-width="1.2"/>`;
       } else {
         out += `<rect x="${px}" y="${py}" width="${cellSz - 4}" height="${cellSz - 4}" rx="4" fill="${CRIMSON}" fill-opacity="${inA ? 0.78 : 0.42}" stroke="${CRIMSON}" stroke-width="1.6" ${inB ? 'stroke-dasharray="3 2"' : ""}/>`;
       }
@@ -192,39 +228,40 @@ function drawXorGrid(ox, oy, cellSz, aCells, bCells, opts = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Scene 1: Why raw coordinates fail (P vs rotated Q)
+// Scene 1: P & Q visible IMMEDIATELY at frame 0 (zero blank screen!)
 // ---------------------------------------------------------------------------
 function viewWhy(scene, time, L) {
   const { ps } = makeProg(scene, time);
   const { P, Q } = buildLectureCandidates();
-  const pP = ps("showP", 0.7, 0.08);
   const pQ = ps("showQ", 0.9, 0.25);
   const pOv = ps("overlayBad", 1.1, 0.50);
   const pMiss = ps("showMiss", 0.7, 0.65);
   const pGoal = ps("showGoal", 0.7, 0.84);
 
   const cellSz = 38;
-  const xP = interpolate(80, 128, pOv * 0.5);
+  const xP = interpolate(80, 128, pOv * 0.4);
   const xQ = interpolate(410, 128, pOv);
-  let out = "";
-
-  // Base grids fade cleanly before the XOR overlay takes center stage
   const baseFade = Math.max(0, 1 - pOv * 2.2);
-  out += drawClipGrid(xP, 146, cellSz, P, { fill: TEAL, title: L.tplP, opacity: pP * baseFade, axes: true });
-  out += drawClipGrid(xQ, 146, cellSz, Q, { fill: AMBER, stroke: "#8a4a07", title: L.candQ, titleColor: AMBER, opacity: pQ * baseFade, axes: true });
 
-  // Rotation arrow before overlay
-  if (pQ > 0.1 && pOv < 0.8) {
-    out += `<g opacity="${r2(pQ * (1 - pOv))}">
+  let out = "";
+  out += drawClipGrid(xP, 146, cellSz, P, { fill: TEAL, title: L.tplP, opacity: baseFade, axes: true });
+  out += drawClipGrid(xQ, 146, cellSz, Q, {
+    fill: pQ > 0.1 ? AMBER : "#b4c1bb",
+    stroke: pQ > 0.1 ? "#8a4a07" : "#6f8079",
+    title: L.candQ,
+    titleColor: pQ > 0.1 ? AMBER : MUTED,
+    opacity: (0.62 + 0.38 * pQ) * baseFade,
+    axes: true,
+  });
+
+  if (pOv < 0.8) {
+    out += `<g opacity="${r2((0.35 + 0.65 * pQ) * baseFade)}">
       <path d="M 326 244 Q 368 206 398 244" fill="none" stroke="${AMBER}" stroke-width="2.4" marker-end="url(#pm-amber)"/>
       <text x="362" y="214" text-anchor="middle" font-size="12.5" font-weight="700" fill="${AMBER}">↻ 90°</text>
     </g>`;
   }
 
-  // Raw overlay showing mismatch!
   if (pOv > 0.05) {
-    const raw = bestD4Match(P, Q); // exact under D4, NOT raw!
-    void raw;
     out += drawXorGrid(246, 146, cellSz, P, Q, {
       title: L.rawCmp,
       titleColor: CRIMSON,
@@ -239,14 +276,14 @@ function viewWhy(scene, time, L) {
     const union = sa.size + sb.size - inter;
     const rawIou = (inter / union).toFixed(2);
     out += `<g opacity="${r2(pMiss)}">
-      <rect x="210" y="408" width="300" height="44" rx="8" fill="${CRIMSON_BG}" stroke="${CRIMSON}" stroke-width="1.6"/>
+      <rect x="200" y="408" width="320" height="44" rx="8" fill="${CRIMSON_BG}" stroke="${CRIMSON}" stroke-width="1.6"/>
       <text x="360" y="435" text-anchor="middle" font-size="14" font-weight="700" fill="${CRIMSON}">${L.missed} · raw IoU = ${rawIou}</text>
     </g>`;
   }
 
   out += marginNote(L.tag(scene.chapter, scene.title), [
-    { text: "P: area = 8, box = 4×4", color: TEAL, op: pP },
-    { text: "Q = rotate90(P)", color: AMBER, bold: true, op: pQ },
+    { text: L.pMeta, color: TEAL, op: 1 },
+    { text: L.qMeta, color: AMBER, bold: pQ > 0.2, op: 0.45 + 0.55 * pQ },
     { gap: 10 },
     { text: L.missed, color: CRIMSON, bold: true, op: pMiss },
     { gap: 12 },
@@ -256,7 +293,7 @@ function viewWhy(scene, time, L) {
 }
 
 // ---------------------------------------------------------------------------
-// Scene 2: Clip window & translation origin shift
+// Scene 2: Full die + local clip visible IMMEDIATELY at frame 0
 // ---------------------------------------------------------------------------
 function viewClip(scene, time, L) {
   const { ps } = makeProg(scene, time);
@@ -267,29 +304,28 @@ function viewClip(scene, time, L) {
   const P = LECTURE_TEMPLATE;
   const Pnorm = normalize(P);
 
-  // Full die miniature on the left
   const dieX = 68, dieY = 128, dieW = 268, dieH = 268;
   let out = `<rect x="${dieX}" y="${dieY}" width="${dieW}" height="${dieH}" rx="8" fill="#f7f9f5" stroke="${RULE}" stroke-width="1.6"/>`;
   for (let i = 1; i < 8; i++) {
     out += `<line x1="${dieX + i * 33.5}" y1="${dieY}" x2="${dieX + i * 33.5}" y2="${dieY + dieH}" stroke="${GRID_LINE}" stroke-width="0.9"/>`;
     out += `<line x1="${dieX}" y1="${dieY + i * 33.5}" x2="${dieX + dieW}" y2="${dieY + i * 33.5}" stroke="${GRID_LINE}" stroke-width="0.9"/>`;
   }
-  // Background dummy metal bars on the chip
   const bars = [[22,30,70,12],[40,80,12,60],[120,40,80,12],[210,160,12,80],[60,210,90,12],[180,220,55,14]];
   for (const [bx, by, bw, bh] of bars) {
-    out += `<rect x="${dieX + bx}" y="${dieY + by}" width="${bw}" height="${bh}" rx="2" fill="#cdd6cb" opacity="0.7"/>`;
+    out += `<rect x="${dieX + bx}" y="${dieY + by}" width="${bw}" height="${bh}" rx="2" fill="#cdd6cb" opacity="0.78"/>`;
   }
 
-  // Sliding clip window on the full die
   const wx = interpolate(dieX + 24, dieX + 126, pBox);
   const wy = interpolate(dieY + 180, dieY + 86, pBox);
-  out += `<rect x="${r1(wx)}" y="${r1(wy)}" width="84" height="84" rx="4" fill="${AMBER_BG}" fill-opacity="0.55" stroke="${AMBER}" stroke-width="2.6" stroke-dasharray="6 3"/>`;
-  out += `<text x="${r1(wx + 42)}" y="${r1(wy - 8)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${AMBER}" opacity="${r2(pGlob)}">${L.globalPos}</text>`;
+  // Show mini motif inside the clip window for extra realism!
+  for (const [cx, cy] of P) {
+    out += `<rect x="${r1(wx + cx * 12 + 4)}" y="${r1(wy + (5 - cy) * 12 + 4)}" width="10" height="10" rx="1.5" fill="${TEAL}" opacity="0.75"/>`;
+  }
+  out += `<rect x="${r1(wx)}" y="${r1(wy)}" width="84" height="84" rx="4" fill="${AMBER_BG}" fill-opacity="0.3" stroke="${AMBER}" stroke-width="2.6" stroke-dasharray="6 3"/>`;
+  out += `<text x="${r1(wx + 42)}" y="${r1(wy - 8)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${AMBER}" opacity="${r2(0.4 + 0.6 * pGlob)}">${L.globalPos}</text>`;
 
-  // Arrow from clip to local grid
-  out += `<line x1="${r1(wx + 88)}" y1="${r1(wy + 42)}" x2="412" y2="262" stroke="${AMBER}" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#pm-amber)" opacity="${r2(pGlob)}"/>`;
+  out += `<line x1="${r1(wx + 88)}" y1="${r1(wy + 42)}" x2="416" y2="262" stroke="${AMBER}" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#pm-amber)" opacity="${r2(0.45 + 0.55 * pGlob)}"/>`;
 
-  // Right 6x6 local grid: cells slide from offset (1,1) down-left to (0,0)!
   const curCells = P.map(([x, y], idx) => [
     interpolate(x, Pnorm[idx][0], pSnap),
     interpolate(y, Pnorm[idx][1], pSnap),
@@ -297,7 +333,7 @@ function viewClip(scene, time, L) {
   out += drawClipGrid(430, 148, 39, curCells, {
     fill: pSnap > 0.5 ? TEAL : AMBER,
     stroke: pSnap > 0.5 ? "#1f4438" : "#8a4a07",
-    title: pSnap > 0.5 ? L.localPos : "clip [0..5]",
+    title: pSnap > 0.5 ? L.localPos : L.clipRaw,
     titleColor: pSnap > 0.5 ? TEAL : AMBER,
     axes: true,
   });
@@ -307,8 +343,8 @@ function viewClip(scene, time, L) {
   }
 
   out += marginNote(L.tag(scene.chapter, scene.title), [
-    { text: "1. 6 × 6 clip window", op: pBox, bold: true },
-    { text: L.globalPos, color: AMBER, op: pGlob },
+    { text: L.clipWin, op: 1, bold: true },
+    { text: L.globalPos, color: AMBER, op: 0.45 + 0.55 * pGlob },
     { gap: 10 },
     { text: "minX = 1, minY = 1", color: MUTED, op: pSnap },
     { text: L.localPos, color: TEAL, bold: true, op: pSnap },
@@ -317,15 +353,14 @@ function viewClip(scene, time, L) {
 }
 
 // ---------------------------------------------------------------------------
-// Scene 3: All 8 D4 symmetries & canonical pick
+// Scene 3: Top rotation row visible IMMEDIATELY at frame 0 (no 8.5s blank!)
 // ---------------------------------------------------------------------------
 function viewD4(scene, time, L) {
   const { ps } = makeProg(scene, time);
-  const pRing = ps("showRing", 1.2, 0.14);
-  const pFlip = ps("flipRow", 1.2, 0.44);
+  const pRing = ps("showRing", 1.1, 0.14);
+  const pFlip = ps("flipRow", 1.1, 0.44);
   const pCanon = ps("pickCanon", 0.9, 0.72);
 
-  // Find lexicographically smallest variant
   const variants = [];
   for (const flip of [false, true]) {
     for (let rot = 0; rot < 4; rot++) {
@@ -342,21 +377,26 @@ function viewD4(scene, time, L) {
     const col = i % 4, row = Math.floor(i / 4);
     const ox = gx0 + col * stepX;
     const oy = row === 0 ? gyTop : gyBot;
-    const show = row === 0 ? clamp01(pRing * 4 - col * 0.6) : clamp01(pFlip * 4 - col * 0.6);
+    // Always show 0° clearly and top row softly at frame 0; mirror row softly ghosts in too!
+    const baseOp = row === 0 ? (col === 0 ? 1 : 0.42) : 0.18;
+    const reveal = row === 0 ? clamp01(pRing * 4 - col * 0.5) : clamp01(pFlip * 4 - col * 0.5);
+    const op = Math.max(baseOp, reveal) * (pCanon > 0.5 && v.key !== canonKey ? 0.42 : 1);
     const isCanon = v.key === canonKey;
     const hl = isCanon && pCanon > 0.1;
+
     out += drawClipGrid(ox, oy, 20, centerInGrid(v.norm), {
       fill: hl ? TEAL : row === 0 ? "#3f6f68" : AMBER,
       stroke: hl ? "#1f4438" : row === 0 ? TEAL : "#8a4a07",
       frameStroke: hl ? TEAL : RULE,
       frameWidth: hl ? 3 : 1.3,
-      opacity: show * (pCanon > 0.5 && !isCanon ? 0.45 : 1),
+      opacity: op,
       title: `${v.flip ? `${L.flip} · ` : ""}${v.rot * 90}°`,
+      titleSize: 12.5,
       titleColor: hl ? TEAL : MUTED,
     });
     if (hl) {
       out += `<rect x="${ox - 4}" y="${oy + 128}" width="128" height="22" rx="5" fill="${TEAL_BG}" stroke="${TEAL}" opacity="${r2(pCanon)}"/>
-              <text x="${ox + 60}" y="${oy + 143}" text-anchor="middle" font-size="11" font-weight="700" fill="${TEAL}" opacity="${r2(pCanon)}">CANONICAL ★</text>`;
+              <text x="${ox + 60}" y="${oy + 143}" text-anchor="middle" font-size="11" font-weight="700" fill="${TEAL}" opacity="${r2(pCanon)}">${L.canonBadge}</text>`;
     }
   });
 
@@ -366,8 +406,8 @@ function viewD4(scene, time, L) {
   }
 
   out += marginNote(L.tag(scene.chapter, scene.title), [
-    { text: "4 rotations × 2 flips", op: pRing, bold: true },
-    { text: "= 8 distinct states", color: TEAL, op: pFlip },
+    { text: L.d4Sub, op: 1, bold: true },
+    { text: L.d4Count, color: TEAL, op: 0.4 + 0.6 * pFlip },
     { gap: 10 },
     { text: L.canon, color: TEAL, bold: true, op: pCanon },
   ]);
@@ -375,7 +415,7 @@ function viewD4(scene, time, L) {
 }
 
 // ---------------------------------------------------------------------------
-// Scene 4: Two-stage filter — Coarse collision (Decoy D) vs Exact XOR
+// Scene 4: Stage-1 banner + D/Q grids visible IMMEDIATELY at frame 0!
 // ---------------------------------------------------------------------------
 function viewHash(scene, time, L) {
   const { ps } = makeProg(scene, time);
@@ -387,10 +427,9 @@ function viewHash(scene, time, L) {
   const pAsk = ps("askCheck", 0.6, 0.86);
 
   const cellSz = 31;
-  let out = `<rect x="64" y="68" width="612" height="44" rx="8" fill="${AMBER_BG}" stroke="#e3c98f" opacity="${r2(pS1)}"/>
-             <text x="370" y="95" text-anchor="middle" font-size="13.5" font-weight="700" fill="${AMBER}" opacity="${r2(pS1)}">${L.stage1}   ·   P ✓   D ✓   Q ✓</text>`;
+  let out = `<rect x="64" y="68" width="612" height="44" rx="8" fill="${AMBER_BG}" stroke="#e3c98f"/>
+             <text x="370" y="95" text-anchor="middle" font-size="13.5" font-weight="700" fill="${AMBER}">${L.stage1}   ·   P ✓   D ${pD > 0.1 ? "✓" : "?"}   Q ✓</text>`;
 
-  // Left: Decoy D colliding -> XOR = 4
   if (pXorD > 0.05) {
     out += drawXorGrid(92, 168, cellSz, P, D, {
       title: `D · ${L.xorD}`,
@@ -402,15 +441,14 @@ function viewHash(scene, time, L) {
     out += `<text x="185" y="382" text-anchor="middle" font-size="12.5" font-weight="700" fill="${CRIMSON}" opacity="${r2(pXorD)}">|∩| = 6,  XOR = 4,  IoU = 0.60</text>`;
   } else {
     out += drawClipGrid(92, 168, cellSz, D, {
-      fill: AMBER,
-      stroke: "#8a4a07",
-      title: `D · ${L.collision}`,
-      titleColor: AMBER,
-      opacity: pD,
+      fill: pD > 0.1 ? AMBER : "#8fa099",
+      stroke: pD > 0.1 ? "#8a4a07" : "#5e7069",
+      title: pD > 0.1 ? `D · ${L.collision}` : L.dWait,
+      titleColor: pD > 0.1 ? AMBER : MUTED,
+      opacity: 0.72 + 0.28 * pD,
     });
   }
 
-  // Right: Rotated Q aligned -> XOR = 0!
   const qAligned = normalize(transformCells(Q, 3, false));
   const pNorm = normalize(P);
   if (pXorQ > 0.05) {
@@ -425,31 +463,30 @@ function viewHash(scene, time, L) {
   } else {
     out += drawClipGrid(432, 168, cellSz, Q, {
       fill: TEAL,
-      title: "Q (rot 90°)",
-      opacity: pS1 * 0.85,
+      title: L.qWait,
+      opacity: 0.85,
     });
   }
 
-  // Subtle legend pills at bottom
-  out += `<g transform="translate(150,432)">
-    <rect x="0" y="0" width="16" height="16" rx="3" fill="${TEAL}"/><text x="24" y="13" font-size="12.5" fill="${INK}">Overlap (∩)</text>
-    <rect x="148" y="0" width="16" height="16" rx="3" fill="${CRIMSON}" fill-opacity="0.72"/><text x="172" y="13" font-size="12.5" fill="${CRIMSON}">XOR mismatch (⊕)</text>
+  out += `<g transform="translate(170,432)">
+    <rect x="0" y="0" width="16" height="16" rx="3" fill="${TEAL}"/><text x="24" y="13" font-size="12.5" fill="${INK}">${L.overlapLeg}</text>
+    <rect x="148" y="0" width="16" height="16" rx="3" fill="${CRIMSON}" fill-opacity="0.72"/><text x="172" y="13" font-size="12.5" fill="${CRIMSON}">${L.xorLeg}</text>
   </g>`;
 
   out += marginNote(L.tag(scene.chapter, scene.title), [
-    { text: L.pass1, color: AMBER, op: pS1 },
+    { text: L.pass1, color: AMBER, op: 0.65 + 0.35 * pS1 },
     { text: L.collision, color: CRIMSON, bold: true, op: pD },
     { gap: 10 },
     { text: L.xorD, color: CRIMSON, bold: true, op: pXorD },
     { text: L.xorQ, color: TEAL, bold: true, op: pXorQ },
     { gap: 12 },
-    { text: "Checkpoint → ?", color: AMBER, bold: true, size: 16, op: pAsk },
+    { text: L.askNext, color: AMBER, bold: true, size: 15, op: pAsk },
   ]);
   return out;
 }
 
 // ---------------------------------------------------------------------------
-// Scene 5: Fuzzy matching IoU & continuous threshold sweep (supports Trial!)
+// Scene 5: F & D + IoU bar visible IMMEDIATELY at frame 0 (supports Trial!)
 // ---------------------------------------------------------------------------
 function viewFuzzy(scene, time, state, L) {
   const { ps } = makeProg(scene, time);
@@ -459,7 +496,7 @@ function viewFuzzy(scene, time, state, L) {
   const pIoU = inTrial ? 1 : ps("showIoU", 0.9, 0.42);
   const pSweep = inTrial ? 1 : ps("sweepTau", 1.8, 0.68);
 
-  const tau = inTrial ? Number(state.trial.tau ?? 0.75) : interpolate(0.55, 0.9, pSweep);
+  const tau = inTrial ? Number(state.trial.tau ?? 0.75) : pSweep > 0.01 ? interpolate(0.55, 0.9, pSweep) : 0.75;
   const fHit = 0.778 >= tau;
   const dHit = 0.6 >= tau;
 
@@ -469,26 +506,24 @@ function viewFuzzy(scene, time, state, L) {
     titleColor: fHit ? TEAL : MUTED,
     frameStroke: fHit ? TEAL : RULE,
     frameWidth: fHit ? 2.4 : 1.4,
-    opacity: pF,
+    opacity: 0.85 + 0.15 * pF,
   });
   out += drawXorGrid(432, 118, cellSz, P, D, {
     title: L.decoyD,
     titleColor: dHit ? CRIMSON : TEAL,
     frameStroke: dHit ? CRIMSON : RULE,
     frameWidth: dHit ? 2.4 : 1.4,
-    opacity: pIoU,
+    opacity: 0.72 + 0.28 * pIoU,
   });
 
-  // Verdict badges right beneath grids
   out += `<rect x="118" y="318" width="134" height="28" rx="6" fill="${fHit ? TEAL_BG : "#f1f3ee"}" stroke="${fHit ? TEAL : RULE}"/>
           <text x="185" y="337" text-anchor="middle" font-size="12.5" font-weight="700" fill="${fHit ? TEAL : MUTED}">${fHit ? L.flagged : L.ignored}</text>`;
-  out += `<rect x="458" y="318" width="134" height="28" rx="6" fill="${dHit ? CRIMSON_BG : TEAL_BG}" stroke="${dHit ? CRIMSON : TEAL}" opacity="${r2(pIoU)}"/>
-          <text x="525" y="337" text-anchor="middle" font-size="12.5" font-weight="700" fill="${dHit ? CRIMSON : TEAL}" opacity="${r2(pIoU)}">${dHit ? L.falseAlarm : L.blocked}</text>`;
+  out += `<rect x="458" y="318" width="134" height="28" rx="6" fill="${dHit ? CRIMSON_BG : TEAL_BG}" stroke="${dHit ? CRIMSON : TEAL}"/>
+          <text x="525" y="337" text-anchor="middle" font-size="12.5" font-weight="700" fill="${dHit ? CRIMSON : TEAL}">${dHit ? L.falseAlarm : L.blocked}</text>`;
 
-  // IoU threshold bar (0.40 .. 1.00)
   const bx = 92, bw = 526, by = 406;
   const toBar = (v) => bx + ((v - 0.4) / 0.6) * bw;
-  out += `<g opacity="${r2(clamp01(pIoU + 0.15))}">
+  out += `<g>
     <text x="${bx}" y="${by - 14}" font-size="12.5" font-weight="700" fill="${INK}">${L.iouLbl}   ·   τ = ${tau.toFixed(2)}</text>
     <rect x="${bx}" y="${by}" width="${bw}" height="16" rx="8" fill="#eaede7"/>
     <circle cx="${r1(toBar(0.6))}" cy="${by + 8}" r="7" fill="${CRIMSON}"/>
@@ -501,86 +536,83 @@ function viewFuzzy(scene, time, state, L) {
   </g>`;
 
   out += marginNote(L.tag(scene.chapter, scene.title), [
-    { text: "F: 7 / 9 ≈ 0.78", color: TEAL, bold: true, op: pF },
-    { text: "D: 6 / 10 = 0.60", color: CRIMSON, op: pIoU },
+    { text: "F: 7 / 9 ≈ 0.78", color: TEAL, bold: true, op: 1 },
+    { text: "D: 6 / 10 = 0.60", color: CRIMSON, op: 1 },
     { gap: 10 },
-    { text: `τ = ${tau.toFixed(2)}`, color: AMBER, bold: true, size: 17, op: pIoU },
-    { text: fHit ? `F → ${L.flagged}` : `F → ${L.ignored}`, color: fHit ? TEAL : MUTED, op: pIoU },
-    { text: dHit ? `D → ${L.falseAlarm}` : `D → ${L.blocked}`, color: dHit ? CRIMSON : TEAL, op: pIoU },
+    { text: `τ = ${tau.toFixed(2)}`, color: AMBER, bold: true, size: 17, op: 1 },
+    { text: fHit ? `F → ${L.flagged}` : `F → ${L.ignored}`, color: fHit ? TEAL : MUTED, op: 1 },
+    { text: dHit ? `D → ${L.falseAlarm}` : `D → ${L.blocked}`, color: dHit ? CRIMSON : TEAL, op: 1 },
   ]);
   return out;
 }
 
 // ---------------------------------------------------------------------------
-// Scene 6: Full-layout 8-window scan pipeline
+// Scene 6: 8 miniature clip cards WITH REAL SHAPE PREVIEWS, localized 100%!
 // ---------------------------------------------------------------------------
 function viewScan(scene, time, L) {
   const { ps } = makeProg(scene, time);
-  const pStart = ps("sweepStart", 0.9, 0.14);
+  const { P, Q, D } = buildLectureCandidates();
   const pDrop = ps("dropFive", 1.1, 0.44);
   const pVer = ps("verifyThree", 1.2, 0.72);
 
-  // 8 candidate clips arranged cleanly in 4x2 grid
   const items = [
-    { id: "W1", status: "drop", note: "area=5" },
-    { id: "W2", status: "hit", note: "0° · XOR=0" },
-    { id: "W3", status: "drop", note: "box=3×5" },
-    { id: "W4", status: "decoy", note: "XOR=4" },
-    { id: "W5", status: "drop", note: "area=11" },
-    { id: "W6", status: "drop", note: "area=4" },
-    { id: "W7", status: "hit", note: "90°+flip" },
-    { id: "W8", status: "drop", note: "area=7" },
+    { id: "W1", status: "drop", note: L.areaLbl(5), cells: [[1,1],[1,2],[1,3],[2,1],[3,1]] },
+    { id: "W2", status: "hit", note: `0° · XOR=0`, cells: P },
+    { id: "W3", status: "drop", note: L.boxLbl("3×5"), cells: [[1,0],[1,1],[1,2],[1,3],[1,4],[2,0],[3,0],[3,2]] },
+    { id: "W4", status: "decoy", note: "XOR = 4", cells: D },
+    { id: "W5", status: "drop", note: L.areaLbl(11), cells: [[0,1],[1,1],[2,1],[3,1],[4,1],[0,2],[2,2],[4,2],[1,3],[2,3],[3,3]] },
+    { id: "W6", status: "drop", note: L.areaLbl(4), cells: [[2,2],[2,3],[3,2],[3,3]] },
+    { id: "W7", status: "hit", note: `90°+${L.flip}`, cells: centerInGrid(transformCells(P, 1, true)) },
+    { id: "W8", status: "drop", note: L.areaLbl(7), cells: [[1,1],[1,2],[1,3],[2,2],[3,2],[3,3],[4,3]] },
   ];
 
   let out = "";
-  const sx = 68, sy = 104, cw = 138, ch = 112, gx = 20, gy = 28;
+  const sx = 68, sy = 96, cw = 138, ch = 128, gx = 20, gy = 22;
   items.forEach((it, idx) => {
     const col = idx % 4, row = Math.floor(idx / 4);
     const x = sx + col * (cw + gx);
     const y = sy + row * (ch + gy);
-    let fill = "#fff", stroke = RULE, op = pStart;
-    let sub = it.note, subCol = MUTED;
+    let fill = "#fff", stroke = RULE, op = 1;
+    let badge = L.scanWaiting, subCol = MUTED, shapeCol = "#6d8078";
+
     if (it.status === "drop" && pDrop > 0.2) {
-      fill = "#f3f4f1"; stroke = "#d0d5cd"; op = interpolate(1, 0.42, pDrop); subCol = MUTED;
+      fill = "#f3f4f1"; stroke = "#d0d5cd"; op = interpolate(1, 0.48, pDrop);
+      badge = L.scanSkipped; shapeCol = "#b0bab5";
     } else if (it.status === "decoy" && pVer > 0.2) {
-      fill = AMBER_BG; stroke = AMBER; subCol = AMBER;
+      fill = AMBER_BG; stroke = AMBER; subCol = AMBER; badge = L.scanRejected; shapeCol = AMBER;
     } else if (it.status === "hit" && pVer > 0.2) {
-      fill = CRIMSON_BG; stroke = CRIMSON; subCol = CRIMSON;
+      fill = CRIMSON_BG; stroke = CRIMSON; subCol = CRIMSON; badge = L.scanHit; shapeCol = CRIMSON;
     }
     out += `<g opacity="${r2(op)}">
-      <rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${it.status === "hit" && pVer > 0.2 ? 2.6 : 1.5}"/>
-      <text x="${x + 14}" y="${y + 26}" font-size="13.5" font-weight="700" fill="${INK}">${it.id}</text>
-      <text x="${x + cw / 2}" y="${y + 66}" text-anchor="middle" font-size="13" font-weight="700" fill="${subCol}">${it.status === "hit" && pVer > 0.2 ? "HOTSPOT ★" : it.status === "decoy" && pVer > 0.2 ? "REJECTED" : it.status === "drop" && pDrop > 0.2 ? "SKIPPED" : "Stage 1..."}</text>
-      <text x="${x + cw / 2}" y="${y + 92}" text-anchor="middle" font-size="11.5" fill="${subCol}">${sub}</text>
+      <rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${it.status === "hit" && pVer > 0.2 ? 2.6 : 1.4}"/>
+      <text x="${x + 12}" y="${y + 22}" font-size="12.5" font-weight="700" fill="${INK}">${it.id}</text>
+      <text x="${x + cw - 10}" y="${y + 21}" text-anchor="end" font-size="10.5" font-weight="700" fill="${subCol}">${badge}</text>
+      ${drawClipGrid(x + 39, y + 32, 10, it.cells, { fill: shapeCol, stroke: shapeCol, frameStroke: "#dde3da", frameWidth: 1, rx: 1.5, cellSw: 0.4 })}
+      <text x="${x + cw / 2}" y="${y + 114}" text-anchor="middle" font-size="11.5" font-weight="600" fill="${subCol}">${it.note}</text>
     </g>`;
   });
 
-  // Funnel summary bar at bottom
-  const funnelTxt = L.rot === "转"
-    ? "8 个窗口  →  粗筛秒拒 5 个  →  3 次 D4 精确验证  →  检出 2 个真热点"
-    : "8 clips  →  Stage 1 drops 5  →  3 exact D4 checks  →  2 true hotspots";
-  out += `<g transform="translate(68,408)" opacity="${r2(clamp01(pDrop + 0.15))}">
-    <rect x="0" y="0" width="612" height="54" rx="8" fill="${TEAL_BG}" stroke="#b9d0b5"/>
-    <text x="306" y="33" text-anchor="middle" font-size="14" font-weight="700" fill="${INK}">${funnelTxt}</text>
+  out += `<g transform="translate(68,408)">
+    <rect x="0" y="0" width="612" height="50" rx="8" fill="${TEAL_BG}" stroke="#b9d0b5"/>
+    <text x="306" y="30" text-anchor="middle" font-size="13.5" font-weight="700" fill="${INK}">${L.scanFunnel}</text>
   </g>`;
 
   out += marginNote(L.tag(scene.chapter, scene.title), [
-    { text: L.scanInit, op: pStart, bold: true },
-    { text: L.scanDrop, color: MUTED, op: pDrop },
+    { text: L.scanInit, op: 1, bold: true },
+    { text: L.scanDrop, color: MUTED, op: 0.45 + 0.55 * pDrop },
     { gap: 10 },
-    { text: L.scanExact, color: CRIMSON, bold: true, op: pVer },
+    { text: L.scanExact, color: CRIMSON, bold: true, op: 0.35 + 0.65 * pVer },
   ]);
   return out;
 }
 
 // ---------------------------------------------------------------------------
-// Scene 7: Handoff to brand-new lab template H
+// Scene 7: New template H + ALL 6 candidates visible IMMEDIATELY at frame 0!
 // ---------------------------------------------------------------------------
 function viewHandoff(scene, time, L) {
   const { ps } = makeProg(scene, time);
-  const pH = ps("showH", 0.9, 0.15);
   const pSt = ps("showSteps", 0.9, 0.55);
-  const labCands = buildLabCandidates().slice(0, 3);
+  const labCands = buildLabCandidates();
 
   let out = drawClipGrid(82, 134, 34, LAB_TEMPLATE, {
     fill: CRIMSON,
@@ -588,22 +620,23 @@ function viewHandoff(scene, time, L) {
     title: L.labNew,
     titleColor: CRIMSON,
     axes: true,
-    opacity: pH,
+    opacity: 1,
   });
 
   labCands.forEach((c, idx) => {
-    out += drawClipGrid(338 + idx * 124, 166, 17, c.cells, {
-      fill: idx === 2 ? AMBER : TEAL,
+    const col = idx % 3, row = Math.floor(idx / 3);
+    out += drawClipGrid(338 + col * 124, 134 + row * 144, 17, c.cells, {
+      fill: c.id === "C4" ? "#9aa7a1" : c.id === "C3" || c.id === "C5" ? AMBER : TEAL,
       title: c.id,
-      opacity: clamp01((pSt - idx * 0.12) / 0.6),
+      opacity: 0.72 + 0.28 * clamp01(pSt * 2 - idx * 0.12),
     });
   });
 
-  out += `<text x="366" y="452" text-anchor="middle" font-size="14.5" font-weight="700" fill="${TEAL}" opacity="${r2(pSt)}">${L.labGo}</text>`;
+  out += `<text x="366" y="468" text-anchor="middle" font-size="14.5" font-weight="700" fill="${TEAL}">${L.labGo}</text>`;
 
   out += marginNote(L.tag(scene.chapter, scene.title), [
-    { text: L.labNew, color: CRIMSON, bold: true, op: pH },
-    { text: L.labGoal, color: TEAL, op: pSt },
+    { text: L.labNew, color: CRIMSON, bold: true, op: 1 },
+    { text: L.labGoal, color: TEAL, op: 1 },
   ]);
   return out;
 }

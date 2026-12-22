@@ -218,8 +218,12 @@ export function mountInteractive({ data, lang, audioUrl, adapter, packs, audioLa
     }
     const capEl = $("#caption");
     if (capEl) {
-      capEl.textContent = capText;
-      capEl.hidden = captionLang === "off" || !capText;
+      if (adapter.renderCaption) {
+        adapter.renderCaption(capEl, { state, scene, data, currentPack, cue: currentPack.captions.find((c) => state.time >= c.start && state.time < c.end) || null, capText, captionLang, qOpen: !$("#question").hidden });
+      } else {
+        capEl.textContent = capText;
+        capEl.hidden = captionLang === "off" || !capText;
+      }
     }
     const noteEl = $("#stage-note");
     if (noteEl) noteEl.textContent = adapter.stageNote?.(scene, state, data) || "";
@@ -243,7 +247,7 @@ export function mountInteractive({ data, lang, audioUrl, adapter, packs, audioLa
     renderQuestion(scene);
     // Order matters only for caption hiding over a question; renderQuestion
     // just toggled #question, so hide the strip while the question is open.
-    if (capEl) {
+    if (capEl && !adapter.renderCaption) {
       const qOpen = !$("#question").hidden;
       if (qOpen && capText) { capEl.hidden = true; }
     }
