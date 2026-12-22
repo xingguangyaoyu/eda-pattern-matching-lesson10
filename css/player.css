@@ -150,7 +150,7 @@ input[type=range]{user-select:none;-webkit-user-select:none}
 .lab-intro{max-width:74ch;color:#334843}
 .lab-wrap{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,1fr);gap:24px;margin-top:12px;align-items:start}
 .lab-stage{min-width:0}
-#lab-svg{display:block;width:100%;aspect-ratio:680/410;background:#fcfcf8;border:1px solid #dde3da;border-radius:8px;user-select:none}
+#lab-svg{display:block;width:100%;aspect-ratio:520/340;background:#fcfcf8;border:1px solid #dde3da;border-radius:8px;user-select:none}
 .lab-hover{margin:7px 0 0;padding:5px 10px;border-radius:6px;background:#f4f6f1;border:1px solid #e2e8e0;font-size:12px;color:#2b403c;min-height:28px}
 .lab-now{margin:0 0 8px;padding:8px 12px;border:1px solid #e3c98f;border-radius:8px;background:#fff8ea;color:#7a4707;font-size:13.5px;line-height:1.5;font-weight:600}
 .lab-now::before{content:"▸ ";font-weight:700}
@@ -267,4 +267,85 @@ footer{padding:6px 24px 32px}
 .site-lang button[aria-pressed=true]{background:#2d685f;color:#fff}
 @media (max-width:480px){
   .site-lang{margin-left:auto}
+}
+
+/* ---- v32 Mobile-First Layout & Thumb Ergonomics (<= 640px) ---- */
+button,select,a,.pm-thumb,.v-btn,.tx-item,.side-tab{
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+footer{padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
+
+@media (max-width:640px){
+  .wrap{padding:0 12px}
+  /* Sleek 2-row compact topbar: Brand + Lang pill on row 1, nav links on row 2 */
+  .topbar-in{display:grid;grid-template-columns:1fr auto;grid-template-areas:"brand lang" "nav nav";gap:6px 10px;padding:8px 0 6px}
+  .brand{grid-area:brand;font-size:13.5px}
+  .site-lang{grid-area:lang;margin-left:0}
+  .site-lang button{min-height:36px;padding:4px 12px;font-size:12.5px}
+  .section-nav{grid-area:nav;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;border-top:1px solid #e2e8e0;padding-top:6px}
+  .section-nav a{display:flex;align-items:center;justify-content:center;min-height:34px;border-radius:6px;background:#e8ece5;color:#1f4438;font-size:12.5px;font-weight:600}
+
+  .hero{padding:12px 12px 10px;gap:8px}
+  h1{font-size:22px;margin:4px 0 4px}
+  .hero-main .lead{font-size:13.5px;line-height:1.55}
+  .factbox{padding:8px 0 0}
+
+  .band-dark{padding:10px 0 12px}
+  .player{border-radius:10px}
+  .stage-frame{max-width:100%}
+
+  /* Non-fullscreen mobile: dock caption cleanly BELOW stage so it NEVER covers diagrams! */
+  .player:not(:fullscreen) .caption{
+    position:static;
+    padding:10px 12px;
+    font-size:14px;
+    line-height:1.52;
+    background:#fafbf7;
+    border-top:1px solid #e6eae2;
+    text-align:left;
+  }
+  .player:not(:fullscreen) .caption .cap-sub{font-size:12.5px;margin-top:4px}
+
+  /* Thumb-friendly controls & bold seek bar */
+  .controls{padding:10px 10px 12px;gap:9px}
+  .seek-track-wrap input{height:28px}
+  .ctrl-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .ctrl-spacer{display:none}
+  #play{grid-column:1 / -1;min-height:44px;font-size:15px;font-weight:700}
+  .ctl{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12.5px}
+  .ctl select{flex:1;min-height:40px;font-size:13.5px}
+  #mute,#fullscreen{min-height:40px;font-size:13.5px}
+  #btn-focus{display:none}
+
+  /* Comfortable scrollable sidebar below controls */
+  .side-panel{max-height:360px}
+  .side-tab{min-height:42px;font-size:13px}
+  .side-body{-webkit-overflow-scrolling:touch;padding:10px}
+  .chapters button,.tx-item{min-height:42px;padding:9px 10px;font-size:13px}
+  .tx-search{min-height:40px;font-size:14px}
+
+  /* D4 Lab mobile ergonomics */
+  .panel{padding:14px 12px;margin:14px 0}
+  .pm-thumbs{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .pm-thumb{min-height:76px;padding:7px 4px}
+  .pm-align-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .pm-align-bar button{min-height:42px;padding:6px 4px;font-size:12px}
+  .pm-stat{grid-column:1 / -1;margin-left:0;text-align:center;font-size:12px;padding-top:2px}
+  .v-row{padding:6px 8px}
+  .v-btn{min-height:38px;padding:4px 10px;font-size:12.5px}
+  .lab-actions{display:grid;grid-template-columns:2fr 1fr;gap:8px}
+  .lab-actions button{min-height:44px;font-size:14px}
+
+  /* Checkpoint question mobile */
+  #choices{display:grid;grid-template-columns:1fr;gap:7px}
+  #choices button{min-height:44px;text-align:left;font-size:13.5px}
+  .question .acts button{min-height:40px;flex:1}
+}
+
+@media (max-width:520px){
+  /* Quiz options stack full-width for effortless single-hand tapping */
+  .quiz-opts{display:grid;grid-template-columns:1fr;gap:7px}
+  .quiz-opts button{width:100%;text-align:left;min-height:44px;padding:9px 12px;font-size:13.5px}
+  .quiz-review{display:inline-flex;align-items:center;min-height:34px;margin:6px 0 0 0;padding:4px 10px}
 }

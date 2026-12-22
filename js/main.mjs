@@ -201,7 +201,22 @@ function applyPage(lang) {
   quiz.setLang(curLang, sceneStartMap(curLang));
 }
 
+const mqlMobile = window.matchMedia("(max-width: 640px)");
+function syncResponsiveViewBox() {
+  const svg = document.getElementById("stage");
+  if (!svg) return;
+  const mobileCompact = mqlMobile.matches && !document.fullscreenElement;
+  // On phones, crop away the right-hand margin note (already shown cleanly in the Notes tab)
+  // so the main geometry renders ~1.4x larger and crisp!
+  svg.setAttribute("viewBox", mobileCompact ? "24 24 684 510" : "0 0 960 640");
+  svg.style.aspectRatio = mobileCompact ? "684 / 510" : "960 / 640";
+}
+
 function wireControls() {
+  syncResponsiveViewBox();
+  mqlMobile.addEventListener?.("change", syncResponsiveViewBox);
+  document.addEventListener("fullscreenchange", syncResponsiveViewBox);
+
   // Topbar page + video language pill -> switches audioLang & entire page, keeps sub-lang independent!
   document.querySelectorAll("[data-site-lang]").forEach((btn) => {
     btn.addEventListener("click", () => {
